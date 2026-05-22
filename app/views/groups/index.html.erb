@@ -1,28 +1,32 @@
-<% content_for :title, "Discussion groups" %>
+<% content_for :title, "Rubylist mailing lists" %>
+<% content_for :body_class, "archive" %>
 
-<h2>Discussion groups</h2>
+<h2>Rubylist mailing lists</h2>
+
+<p class="archive-nav">
+  <% if logged_in? %>
+    <%= archive_nav_item("signed in", nil) %>
+  <% else %>
+    <%= archive_nav_item("sign in", login_path) %>
+  <% end %>
+</p>
 
 <% if @groups.any? %>
-  <table>
-    <thead>
-      <tr>
-        <th>Name</th>
-        <th>Address</th>
-        <th>Posting</th>
-        <th>Archive</th>
-      </tr>
-    </thead>
-    <tbody>
-      <% @groups.each do |group| %>
-        <tr>
-          <td><%= link_to group.name, group_path(group) %></td>
-          <td><%= group.posting_address %></td>
-          <td><%= group.posting_policy.humanize %></td>
-          <td><%= group.archive_visibility.humanize %></td>
-        </tr>
-      <% end %>
-    </tbody>
-  </table>
+  <h3>Available lists</h3>
+  <ul class="archive-list-directory">
+    <% @groups.each do |group| %>
+      <li>
+        <%= link_to "#{group.name} mailing list", group_path(group) %>
+        <span class="archive-meta">
+          (<%= mail_to group.posting_address %>;
+          <%= pluralize(@archive_counts[group.id] || 0, "message") %>)
+        </span>
+        <% if group.description.present? %>
+          <div class="archive-list-description"><%= group.description %></div>
+        <% end %>
+      </li>
+    <% end %>
+  </ul>
 <% else %>
-  <p>No discussion groups are available to your account.</p>
+  <p>No mailing lists are available to your account.</p>
 <% end %>

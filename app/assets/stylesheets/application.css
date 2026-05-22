@@ -153,7 +153,8 @@ body.archive > ul,
 body.archive > ol,
 body.archive > table,
 body.archive > pre,
-body.archive > form {
+body.archive > form,
+body.archive > div {
   margin-left: 0.5rem;
   margin-right: 0.5rem;
 }
@@ -186,11 +187,25 @@ body.archive h4 {
   max-width: 80rem;
 }
 
+.archive-list-directory {
+  max-width: 90rem;
+}
+
+.archive-list-directory li {
+  margin: 0.4rem 0;
+}
+
+.archive-list-description {
+  color: #333;
+  margin-top: 0.1rem;
+}
+
 .archive-form {
   max-width: 72rem;
 }
 
 .archive-form input[type="text"],
+.archive-form input[type="email"],
 .archive-form textarea {
   width: min(72rem, calc(100vw - 1rem));
 }
@@ -203,6 +218,10 @@ body.archive h4 {
   box-sizing: border-box;
   max-width: 100%;
   width: 32rem;
+}
+
+.archive-choice-list label {
+  margin: 0.25rem 0;
 }
 
 .archive-message-list,

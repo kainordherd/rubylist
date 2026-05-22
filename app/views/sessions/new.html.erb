@@ -1,13 +1,18 @@
-<% content_for :title, "Sign in" %>
+<% content_for :title, "Rubylist login" %>
+<% content_for :body_class, "archive" %>
 
-<h2>Sign in</h2>
+<h2>Rubylist login</h2>
 
-<%= form_with url: login_path do |form| %>
-  <fieldset>
-    <legend>Email login</legend>
-    <%= form.label :email, "Email address" %>
-    <%= form.email_field :email, value: params[:email], required: true, autocomplete: "email" %>
+<p class="archive-nav">
+  <%= archive_nav_item("lists", groups_path) %>
+</p>
 
+<h3>Request login email</h3>
+<%= form_with url: login_path, class: "archive-form" do |form| %>
+  <%= form.label :email, "Email address" %>
+  <%= form.email_field :email, value: params[:email], required: true, autocomplete: "email" %>
+
+  <div class="archive-choice-list">
     <label>
       <%= form.radio_button :login_method, "magic_link", checked: true %>
       Magic link
@@ -16,18 +21,18 @@
       <%= form.radio_button :login_method, "verification_code" %>
       One-time code
     </label>
+  </div>
 
-    <%= form.submit "Send login email" %>
-  </fieldset>
+  <%= form.submit "Send login email" %>
 <% end %>
 
-<%= form_with url: verify_login_code_path do |form| %>
-  <fieldset>
-    <legend>Enter code</legend>
-    <%= form.label :email, "Email address" %>
-    <%= form.email_field :email, value: params[:email], required: true, autocomplete: "email" %>
-    <%= form.label :code, "Verification code" %>
-    <%= form.text_field :code, required: true, inputmode: "numeric", autocomplete: "one-time-code" %>
-    <%= form.submit "Sign in with code" %>
-  </fieldset>
+<h3>Use one-time code</h3>
+<%= form_with url: verify_login_code_path, class: "archive-form" do |form| %>
+  <%= form.label :email, "Email address" %>
+  <%= form.email_field :email, value: params[:email], required: true, autocomplete: "email" %>
+
+  <%= form.label :code, "Verification code" %>
+  <%= form.text_field :code, required: true, inputmode: "numeric", autocomplete: "one-time-code" %>
+
+  <%= form.submit "Sign in with code" %>
 <% end %>

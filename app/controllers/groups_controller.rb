@@ -9,6 +9,7 @@ class GroupsController < ApplicationController
     else
       DiscussionGroup.visibility_listed.or(DiscussionGroup.where(id: current_user.memberships.select(:discussion_group_id))).order(:name)
     end
+    @archive_counts = EmailMessage.in_archive.where(discussion_group: @groups).group(:discussion_group_id).count
   end
 
   def show

@@ -1,6 +1,16 @@
-<% content_for :title, "Leave #{@group.name}" %>
+<% content_for :title, "Leave #{@group.name} mailing list" %>
+<% content_for :body_class, "archive" %>
 
-<h2>Leave <%= @group.name %></h2>
-<p>This will stop delivery to <%= @membership.user.email %>.</p>
+<h2>Leave <%= @group.name %> mailing list</h2>
 
-<%= button_to "Leave group", unsubscribe_path(@raw_token), method: :post %>
+<p class="archive-nav">
+  <%= archive_nav_item("list", group_path(@group)) %>
+  <%= archive_nav_item("groups", groups_path) %>
+</p>
+
+<p class="archive-meta">
+  Delivery to <%= @membership.user.email %> will stop for
+  <%= mail_to @group.posting_address %>.
+</p>
+
+<%= button_to "Leave mailing list", unsubscribe_path(@raw_token), method: :post %>
