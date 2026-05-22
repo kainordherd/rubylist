@@ -19,7 +19,8 @@ Use environment variables or Rails credentials. Development defaults are listed 
 - `POSTMARK_MESSAGE_STREAM`: fallback Postmark outbound stream.
 - `POSTMARK_SYSTEM_MESSAGE_STREAM`: stream for login, invitation, notification, moderation, and rejection notices.
 - `POSTMARK_DISCUSSION_MESSAGE_STREAM`: stream for discussion-list distribution mail.
-- `POSTMARK_WEBHOOK_TOKEN`: bearer secret for Postmark webhooks. Alternatively set `POSTMARK_WEBHOOK_USERNAME` and `POSTMARK_WEBHOOK_PASSWORD` and configure Basic Auth in Postmark.
+- `POSTMARK_WEBHOOK_VERIFY_IP`: optional Postmark webhook source IP verification. Defaults to `false`; set to `true` to require an allowed Postmark source IP.
+- `POSTMARK_WEBHOOK_IP_HEADER`: optional request header used as the source IP when `POSTMARK_WEBHOOK_VERIFY_IP=true`, for example `CF-Connecting-IP` or `X-Forwarded-For` behind a proxy that overwrites the header.
 - `DATABASE_URL` or the production database fields in `config/database.yml`.
 - `REDIS_URL`: Redis used by Sidekiq.
 - `ADMIN_EMAIL`: first admin created by `bin/rails db:seed`.
@@ -58,7 +59,9 @@ Use one external Postmark webhook endpoint for inbound, delivery, bounce, spam c
 
 - `POST /webhooks/postmark`
 
-Use HTTPS. Add either an `Authorization: Bearer POSTMARK_WEBHOOK_TOKEN` header through a proxy rule or configure Basic Auth in the Postmark webhook URL. Webhook requests are recorded in `webhook_events` before processing, so failed events can be replayed with the stored raw payload and parsed payload.
+Use HTTPS. Webhook verification is disabled by default. To enable source IP verification, set `POSTMARK_WEBHOOK_VERIFY_IP=true`; requests are then accepted only when the source IP is one of `3.134.147.250`, `50.31.156.6`, `50.31.156.77`, or `18.217.206.57`. No bearer token or Basic Auth credential is checked.
+
+By default Rails uses `request.remote_ip`. When the app is behind nginx, Cloudflare, or another reverse proxy, set `POSTMARK_WEBHOOK_IP_HEADER` to a proxy-overwritten header such as `CF-Connecting-IP` or `X-Forwarded-For`. Do not trust a client-controlled header directly. Webhook requests are recorded in `webhook_events` before processing, so failed events can be replayed with the stored raw payload and parsed payload.
 
 ## Inbound Processing Contract
 
@@ -66,7 +69,7 @@ Inbound webhooks are persisted before asynchronous processing. The path is `Post
 
 Inbound processing rejects auto-submitted mail, list-loop mail, reflected Rubylist delivery headers, duplicate `Message-ID`s, recent duplicate content without a stable `Message-ID`, and mail with explicit DMARC failure. Accepted mail is checked against the group posting policy, archived as plain text, linked to a thread primarily through `Message-ID`, `In-Reply-To`, and `References`, and then queued for moderation or Sidekiq fan-out. Tokenized reply addresses are command/fallback metadata, not the primary threading mechanism.
 
-Application-level rejection never uses a non-200 webhook response. Unknown addresses, unauthorized senders, spam, auto-replies, duplicates, loops, malformed messages, rejected posts, invalid unsubscribe tokens, and unknown Postmark payloads are recorded on the webhook event with an explicit business status and reason. The endpoint returns `200 OK` after authenticated persistence and enqueueing.
+Application-level rejection never uses a non-200 webhook response. Unknown addresses, unauthorized senders, spam, auto-replies, duplicates, loops, malformed messages, rejected posts, invalid unsubscribe tokens, and unknown Postmark payloads are recorded on the webhook event with an explicit business status and reason. The endpoint returns `200 OK` after verification, persistence, and enqueueing.
 
 Email unsubscribe commands require a signed list-unsubscribe token in the plus address. Bare `group+unsubscribe@domain`, invalid tokens, expired tokens, and tokens that do not belong to the sender's active membership are rejected and recorded. Email moderation commands are currently unsupported record-only events; moderation approval and rejection must happen in the admin UI until a signed moderation-command flow is implemented.
 
@@ -164,7 +167,7 @@ Plan database indexes and Sidekiq capacity around messages per day, average grou
 
 ## Security Notes
 
-- Do not expose webhook endpoints without bearer or Basic Auth verification.
+- If `POSTMARK_WEBHOOK_VERIFY_IP=true`, make sure any configured `POSTMARK_WEBHOOK_IP_HEADER` is overwritten by the reverse proxy and cannot be supplied directly by clients.
 - Do not store login tokens or codes in plaintext.
 - Use HTTPS and secure cookies in production.
 - Keep `SYSTEM_MAIL_FROM`, `LOGIN_MAIL_FROM`, `NOTIFICATIONS_MAIL_FROM`, and all group posting addresses on Postmark-authenticated domains.

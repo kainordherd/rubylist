@@ -1,45 +1,50 @@
+require "ipaddr"
+
 module Email
   class PostmarkWebhookVerifier
     class VerificationError < StandardError; end
+
+    ALLOWED_SOURCE_IPS = %w[
+      3.134.147.250
+      50.31.156.6
+      50.31.156.77
+      18.217.206.57
+    ].map { |ip| IPAddr.new(ip) }.freeze
+    ENABLED_VALUES = %w[1 true yes on].freeze
 
     def initialize(request)
       @request = request
     end
 
     def verify!
-      return true if bearer_token_valid?
-      return true if basic_auth_valid?
+      return true unless ip_verification_enabled?
+      return true if allowed_source_ip?
 
-      raise VerificationError, "invalid Postmark webhook credentials"
+      raise VerificationError, "Postmark webhook source IP is not allowed"
     end
 
     private
 
     attr_reader :request
 
-    def bearer_token_valid?
-      expected = ENV["POSTMARK_WEBHOOK_TOKEN"].presence
-      return false unless expected
-
-      provided = request.authorization.to_s.delete_prefix("Bearer ").presence
-      secure_compare(provided, expected)
+    def ip_verification_enabled?
+      ENABLED_VALUES.include?(ENV["POSTMARK_WEBHOOK_VERIFY_IP"].to_s.strip.downcase)
     end
 
-    def basic_auth_valid?
-      expected_user = ENV["POSTMARK_WEBHOOK_USERNAME"].presence
-      expected_password = ENV["POSTMARK_WEBHOOK_PASSWORD"].presence
-      return false unless expected_user && expected_password
+    def allowed_source_ip?
+      source_ip = source_ip_from_request
+      return false if source_ip.blank?
 
-      ActionController::HttpAuthentication::Basic.authenticate(request) do |user, password|
-        secure_compare(user, expected_user) && secure_compare(password, expected_password)
-      end
-    end
-
-    def secure_compare(value, expected)
-      value.present? &&
-        ActiveSupport::SecurityUtils.secure_compare(value.to_s, expected.to_s)
-    rescue ArgumentError
+      parsed_ip = IPAddr.new(source_ip)
+      ALLOWED_SOURCE_IPS.any? { |allowed_ip| allowed_ip == parsed_ip }
+    rescue IPAddr::InvalidAddressError
       false
+    end
+
+    def source_ip_from_request
+      header_name = ENV["POSTMARK_WEBHOOK_IP_HEADER"].presence
+      raw_source = header_name ? request.headers[header_name].to_s : request.remote_ip.to_s
+      raw_source.split(",").first.to_s.strip
     end
   end
 end
