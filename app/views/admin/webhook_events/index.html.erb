@@ -1,0 +1,43 @@
+<% content_for :title, "Webhook events" %>
+
+<h2>Webhook events</h2>
+
+<form method="get" action="<%= admin_webhook_events_path %>">
+  <fieldset>
+    <legend>Filter</legend>
+    <%= label_tag :status, "Status" %>
+    <%= select_tag :status, options_for_select([["All", ""]] + WebhookEvent.statuses.keys.map { |status| [status.humanize, status] }, @status) %>
+    <%= submit_tag "Apply" %>
+  </fieldset>
+</form>
+
+<table>
+  <thead>
+    <tr>
+      <th>ID</th>
+      <th>Received</th>
+      <th>Processed</th>
+      <th>Provider</th>
+      <th>Type</th>
+      <th>Key</th>
+      <th>Status</th>
+      <th>Error</th>
+      <th>Action</th>
+    </tr>
+  </thead>
+  <tbody>
+    <% @webhook_events.each do |event| %>
+      <tr>
+        <td><%= event.id %></td>
+        <td><%= event.received_at.to_fs(:long) %></td>
+        <td><%= event.processed_at&.to_fs(:long) || "-" %></td>
+        <td><%= event.provider %></td>
+        <td><%= event.event_type %></td>
+        <td><%= event.event_key %></td>
+        <td><%= event.status.humanize %></td>
+        <td><%= event.last_error.presence || "-" %></td>
+        <td><%= button_to "Replay", replay_admin_webhook_event_path(event), method: :patch %></td>
+      </tr>
+    <% end %>
+  </tbody>
+</table>

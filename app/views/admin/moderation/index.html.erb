@@ -1,0 +1,46 @@
+<% content_for :title, "Moderation" %>
+
+<h2>Moderation</h2>
+
+<form method="get" action="<%= admin_moderation_index_path %>">
+  <fieldset>
+    <legend>Filter</legend>
+    <%= label_tag :status, "Status" %>
+    <%= select_tag :status, options_for_select([["All", "all"]] + ModerationRecord.statuses.keys.map { |status| [status.humanize, status] }, @status) %>
+    <%= submit_tag "Apply" %>
+  </fieldset>
+</form>
+
+<% if @records.any? %>
+  <% @records.each do |record| %>
+    <article>
+      <h3><%= record.email_message.subject %></h3>
+      <p>
+        <%= record.discussion_group.name %>,
+        from <%= record.email_message.from_email %>,
+        received <%= record.email_message.received_at.to_fs(:long) %>,
+        status <%= record.status.humanize %>
+      </p>
+      <% if record.decided_at.present? %>
+        <p>
+          Decided <%= record.decided_at.to_fs(:long) %>
+          by <%= record.moderator&.email || "unknown" %>.
+        </p>
+      <% end %>
+      <pre class="email-body"><%= record.email_message.body_text %></pre>
+      <% if record.pending? %>
+        <%= form_with url: admin_moderation_path(record), method: :patch do %>
+          <%= hidden_field_tag :status, @status %>
+          <%= label_tag :reason, "Reason" %>
+          <%= text_field_tag :reason, record.reason %>
+          <%= button_tag "Approve", name: :decision, value: "approved" %>
+          <%= button_tag "Reject", name: :decision, value: "rejected" %>
+        <% end %>
+      <% elsif record.reason.present? %>
+        <p>Reason: <%= record.reason %></p>
+      <% end %>
+    </article>
+  <% end %>
+<% else %>
+  <p>No moderation records match this filter.</p>
+<% end %>

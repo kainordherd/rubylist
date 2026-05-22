@@ -1,0 +1,33 @@
+<% content_for :title, "Sign in" %>
+
+<h2>Sign in</h2>
+
+<%= form_with url: login_path do |form| %>
+  <fieldset>
+    <legend>Email login</legend>
+    <%= form.label :email, "Email address" %>
+    <%= form.email_field :email, value: params[:email], required: true, autocomplete: "email" %>
+
+    <label>
+      <%= form.radio_button :login_method, "magic_link", checked: true %>
+      Magic link
+    </label>
+    <label>
+      <%= form.radio_button :login_method, "verification_code" %>
+      One-time code
+    </label>
+
+    <%= form.submit "Send login email" %>
+  </fieldset>
+<% end %>
+
+<%= form_with url: verify_login_code_path do |form| %>
+  <fieldset>
+    <legend>Enter code</legend>
+    <%= form.label :email, "Email address" %>
+    <%= form.email_field :email, value: params[:email], required: true, autocomplete: "email" %>
+    <%= form.label :code, "Verification code" %>
+    <%= form.text_field :code, required: true, inputmode: "numeric", autocomplete: "one-time-code" %>
+    <%= form.submit "Sign in with code" %>
+  </fieldset>
+<% end %>

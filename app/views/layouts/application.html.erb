@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title><%= content_for(:title) || "Rubylist" %></title>
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <%= csrf_meta_tags %>
+    <%= csp_meta_tag %>
+
+    <%= yield :head %>
+
+    <link rel="icon" href="/icon.png" type="image/png">
+    <link rel="icon" href="/icon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="/icon.png">
+
+    <%# Includes all stylesheet files in app/assets/stylesheets %>
+    <%= stylesheet_link_tag "application" %>
+  </head>
+
+  <body>
+    <header>
+      <h1><%= link_to "Rubylist", root_path %></h1>
+      <nav>
+        <%= link_to "Groups", groups_path %>
+        <% if admin? %>
+          <%= link_to "Admin groups", admin_groups_path %>
+          <%= link_to "Moderation", admin_moderation_index_path %>
+          <%= link_to "Deliveries", admin_deliveries_path %>
+          <%= link_to "Webhooks", admin_webhook_events_path %>
+          <%= link_to "Suppressions", admin_suppressions_path %>
+          <%= link_to "Audit", admin_audit_logs_path %>
+          <%= link_to "Operations", admin_operation_logs_path %>
+          <%= link_to "System", admin_system_path %>
+        <% end %>
+        <% if logged_in? %>
+          <span><%= current_user.email %></span>
+          <%= button_to "Sign out", logout_path, method: :delete %>
+        <% else %>
+          <%= link_to "Sign in", login_path %>
+        <% end %>
+      </nav>
+    </header>
+
+    <% if notice.present? %>
+      <p class="flash notice"><%= notice %></p>
+    <% end %>
+    <% if alert.present? %>
+      <p class="flash alert"><%= alert %></p>
+    <% end %>
+
+    <%= yield %>
+  </body>
+</html>

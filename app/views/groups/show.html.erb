@@ -1,0 +1,44 @@
+<% content_for :title, @group.name %>
+
+<h2><%= @group.name %></h2>
+<p><%= @group.description %></p>
+<dl>
+  <dt>Posting address</dt>
+  <dd><%= mail_to @group.posting_address %></dd>
+  <dt>Posting policy</dt>
+  <dd><%= @group.posting_policy.humanize %></dd>
+  <dt>Moderation policy</dt>
+  <dd><%= @group.moderation_policy.humanize %></dd>
+</dl>
+
+<% if @membership&.active? %>
+  <p>You are a member.</p>
+  <%= button_to "Leave group", group_membership_path(@group), method: :delete %>
+<% elsif @group.joinable_by?(current_user) %>
+  <%= button_to "Join group", group_membership_path(@group), method: :post %>
+<% else %>
+  <p>You are not authorized to join this group.</p>
+<% end %>
+
+<h3>Archive</h3>
+<% if @threads.any? %>
+  <ul>
+    <% @threads.each do |thread| %>
+      <li>
+        <strong><%= thread.subject %></strong>
+        <span class="muted"><%= pluralize(thread.messages_count, "message") %>, last <%= thread.last_message_at&.to_fs(:long) %></span>
+        <ul>
+          <% thread.email_messages.order(:received_at).each do |message| %>
+            <li>
+              <%= link_to message.subject, group_message_path(@group, message) %>
+              by <%= message.author_label %>
+              <span class="muted"><%= message.received_at.to_fs(:long) %></span>
+            </li>
+          <% end %>
+        </ul>
+      </li>
+    <% end %>
+  </ul>
+<% else %>
+  <p>No archived messages yet.</p>
+<% end %>

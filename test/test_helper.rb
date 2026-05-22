@@ -1,0 +1,50 @@
+ENV["RAILS_ENV"] ||= "test"
+require_relative "../config/environment"
+require "rails/test_help"
+require "sidekiq/testing"
+
+Sidekiq::Testing.fake!
+
+module ActiveSupport
+  class TestCase
+    # Run tests in parallel with specified workers
+    parallelize(workers: 1)
+
+    # Setup all fixtures in test/fixtures/*.yml for all tests in alphabetical order.
+    fixtures :all
+
+    setup do
+      Sidekiq::Worker.clear_all
+      ActionMailer::Base.deliveries.clear
+    end
+
+    def create_user(email: "user@example.com", role: :member)
+      User.create!(email:, role:, status: :active)
+    end
+
+    def create_group(name: "Engineering", posting_address: "engineering@example.com")
+      DiscussionGroup.create!(
+        name:,
+        slug: name.parameterize,
+        posting_address:,
+        list_id: "#{name.parameterize}.example.com",
+        created_by: create_user(email: "admin-#{SecureRandom.hex(4)}@example.com", role: :admin),
+        allowed_attachment_types: Email::AttachmentStore::DEFAULT_ALLOWED_TYPES
+      )
+    end
+
+    def sign_in_as(user)
+      raw_token = "test-login-#{SecureRandom.hex(16)}"
+      user.auth_challenges.create!(
+        email: user.email,
+        login_method: :magic_link,
+        token_digest: Auth::Secrets.digest(raw_token),
+        expires_at: 15.minutes.from_now,
+        requested_ip: "127.0.0.1",
+        requested_user_agent: "test"
+      )
+
+      get magic_login_path(raw_token)
+    end
+  end
+end

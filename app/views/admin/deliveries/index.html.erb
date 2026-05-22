@@ -1,0 +1,51 @@
+<% content_for :title, "Delivery records" %>
+
+<h2>Delivery records</h2>
+
+<form method="get" action="<%= admin_deliveries_path %>">
+  <fieldset>
+    <legend>Filter</legend>
+    <%= label_tag :status, "Status" %>
+    <%= select_tag :status, options_for_select([["All", ""]] + DeliveryRecord.statuses.keys.map { |status| [status.humanize, status] }, @status) %>
+    <%= submit_tag "Apply" %>
+  </fieldset>
+</form>
+
+<table>
+  <thead>
+    <tr>
+      <th>ID</th>
+      <th>Updated</th>
+      <th>Group</th>
+      <th>Message</th>
+      <th>Recipient</th>
+      <th>Status</th>
+      <th>Attempts</th>
+      <th>Postmark ID</th>
+      <th>Error</th>
+      <th>Action</th>
+    </tr>
+  </thead>
+  <tbody>
+    <% @deliveries.each do |delivery| %>
+      <tr>
+        <td><%= delivery.id %></td>
+        <td><%= delivery.updated_at.to_fs(:long) %></td>
+        <td><%= link_to delivery.discussion_group.name, admin_group_path(delivery.discussion_group) %></td>
+        <td><%= link_to delivery.email_message.subject, group_message_path(delivery.discussion_group, delivery.email_message) %></td>
+        <td><%= delivery.recipient_email %></td>
+        <td><%= delivery.status.humanize %></td>
+        <td><%= delivery.attempts %></td>
+        <td><%= delivery.postmark_message_id.presence || "-" %></td>
+        <td><%= delivery.last_error.presence || "-" %></td>
+        <td>
+          <% if delivery.failed? || delivery.retry_exhausted? %>
+            <%= button_to "Retry", retry_admin_delivery_path(delivery), method: :patch %>
+          <% else %>
+            -
+          <% end %>
+        </td>
+      </tr>
+    <% end %>
+  </tbody>
+</table>

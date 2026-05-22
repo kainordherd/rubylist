@@ -1,0 +1,58 @@
+<% if group.errors.any? %>
+  <div class="errors">
+    <p><%= pluralize(group.errors.count, "error") %> prevented this group from saving.</p>
+    <ul>
+      <% group.errors.full_messages.each do |message| %>
+        <li><%= message %></li>
+      <% end %>
+    </ul>
+  </div>
+<% end %>
+
+<%= form_with model: [:admin, group] do |form| %>
+  <fieldset>
+    <legend>Identity</legend>
+    <%= form.label :name %>
+    <%= form.text_field :name, required: true %>
+    <%= form.label :slug %>
+    <%= form.text_field :slug %>
+    <%= form.label :posting_address %>
+    <%= form.email_field :posting_address, required: true %>
+    <%= form.label :description %>
+    <%= form.text_area :description %>
+  </fieldset>
+
+  <fieldset>
+    <legend>Policy</legend>
+    <%= form.label :status %>
+    <%= form.select :status, DiscussionGroup.statuses.keys.map { |value| [value.humanize, value] } %>
+    <%= form.label :visibility %>
+    <%= form.select :visibility, DiscussionGroup.visibilities.keys.map { |value| [value.humanize, value] } %>
+    <%= form.label :posting_policy %>
+    <%= form.select :posting_policy, DiscussionGroup.posting_policies.keys.map { |value| [value.humanize, value] } %>
+    <%= form.label :moderation_policy %>
+    <%= form.select :moderation_policy, DiscussionGroup.moderation_policies.keys.map { |value| [value.humanize, value] } %>
+    <%= form.label :archive_visibility %>
+    <%= form.select :archive_visibility, DiscussionGroup.archive_visibilities.keys.map { |value| [value.humanize, value] } %>
+  </fieldset>
+
+  <fieldset>
+    <legend>Email display</legend>
+    <label>
+      <%= form.check_box :subject_prefix_enabled %>
+      Add subject prefix
+    </label>
+    <%= form.label :subject_prefix %>
+    <%= form.text_field :subject_prefix %>
+  </fieldset>
+
+  <fieldset>
+    <legend>Attachments</legend>
+    <%= form.label :max_attachment_bytes %>
+    <%= form.number_field :max_attachment_bytes, min: 0, max: 50.megabytes %>
+    <%= form.label :allowed_attachment_types, "Allowed content types, one per line" %>
+    <%= form.text_area :allowed_attachment_types, value: group.allowed_attachment_types.join("\n") %>
+  </fieldset>
+
+  <%= form.submit %>
+<% end %>

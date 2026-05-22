@@ -1,0 +1,17 @@
+From: <%= @message.author_label %> <<%= @message.from_email %>>
+Group: <%= @group.name %> <<%= @group.posting_address %>>
+Subject: <%= @message.subject %>
+Archived: <%= group_message_url(@group, @message) %>
+
+<%= @message.body_text %>
+
+<% if @attachments.any? %>
+Attachments:
+<% @attachments.each do |attachment| %>
+- <%= attachment.filename %> (<%= number_to_human_size(attachment.byte_size) %>): <%= group_message_attachment_url(@group, @message, attachment) %>
+<% end %>
+<% end %>
+
+--
+Reply to this email to continue the discussion.
+Leave this group: <%= unsubscribe_url(@unsubscribe_token) %>

@@ -1,0 +1,28 @@
+<% content_for :title, "Discussion groups" %>
+
+<h2>Discussion groups</h2>
+
+<% if @groups.any? %>
+  <table>
+    <thead>
+      <tr>
+        <th>Name</th>
+        <th>Address</th>
+        <th>Posting</th>
+        <th>Archive</th>
+      </tr>
+    </thead>
+    <tbody>
+      <% @groups.each do |group| %>
+        <tr>
+          <td><%= link_to group.name, group_path(group) %></td>
+          <td><%= group.posting_address %></td>
+          <td><%= group.posting_policy.humanize %></td>
+          <td><%= group.archive_visibility.humanize %></td>
+        </tr>
+      <% end %>
+    </tbody>
+  </table>
+<% else %>
+  <p>No discussion groups are available to your account.</p>
+<% end %>

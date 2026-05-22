@@ -1,0 +1,26 @@
+<% content_for :title, "Operation log" %>
+
+<h2>Operation log</h2>
+
+<table>
+  <thead>
+    <tr>
+      <th>Time</th>
+      <th>Severity</th>
+      <th>Component</th>
+      <th>Message</th>
+      <th>Metadata</th>
+    </tr>
+  </thead>
+  <tbody>
+    <% @operation_logs.each do |entry| %>
+      <tr>
+        <td><%= entry.occurred_at.to_fs(:long) %></td>
+        <td><%= entry.severity.humanize %></td>
+        <td><%= entry.component %></td>
+        <td><%= entry.message %></td>
+        <td><pre class="log-metadata"><%= JSON.pretty_generate(entry.metadata || {}) %></pre></td>
+      </tr>
+    <% end %>
+  </tbody>
+</table>

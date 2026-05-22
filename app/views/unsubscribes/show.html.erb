@@ -1,0 +1,6 @@
+<% content_for :title, "Leave #{@group.name}" %>
+
+<h2>Leave <%= @group.name %></h2>
+<p>This will stop delivery to <%= @membership.user.email %>.</p>
+
+<%= button_to "Leave group", unsubscribe_path(@raw_token), method: :post %>

@@ -1,0 +1,69 @@
+<% content_for :title, "Suppressions" %>
+
+<h2>Suppressions</h2>
+
+<details open>
+  <summary>Manual suppression</summary>
+  <% if @suppression.errors.any? %>
+    <div class="errors">
+      <p><%= pluralize(@suppression.errors.count, "error") %> prevented this suppression from saving.</p>
+      <ul>
+        <% @suppression.errors.full_messages.each do |message| %>
+          <li><%= message %></li>
+        <% end %>
+      </ul>
+    </div>
+  <% end %>
+
+  <%= form_with url: admin_suppressions_path do %>
+    <%= label_tag :email, "Email address" %>
+    <%= email_field_tag :email, @suppression.email, required: true %>
+    <%= label_tag :note, "Note" %>
+    <%= text_area_tag :note, (@suppression.details || {})["note"] %>
+    <%= submit_tag "Suppress" %>
+  <% end %>
+</details>
+
+<table>
+  <thead>
+    <tr>
+      <th>ID</th>
+      <th>Email</th>
+      <th>Reason</th>
+      <th>Status</th>
+      <th>Source</th>
+      <th>Occurred</th>
+      <th>Postmark record</th>
+      <th>Details</th>
+      <th>Action</th>
+    </tr>
+  </thead>
+  <tbody>
+    <% @suppressions.each do |suppression| %>
+      <tr>
+        <td><%= suppression.id %></td>
+        <td><%= suppression.email %></td>
+        <td><%= suppression.reason.humanize %></td>
+        <td><%= suppression.status.humanize %></td>
+        <td><%= suppression.source.presence || "-" %></td>
+        <td><%= suppression.occurred_at.to_fs(:long) %></td>
+        <td><%= suppression.postmark_record_id.presence || "-" %></td>
+        <td><pre class="log-metadata"><%= JSON.pretty_generate(suppression.details || {}) %></pre></td>
+        <td>
+          <% if suppression.active? %>
+            <details>
+              <summary>Resolve</summary>
+              <%= form_with url: resolve_admin_suppression_path(suppression), method: :patch do %>
+                <%= label_tag :note, "Resolution note" %>
+                <%= text_area_tag :note %>
+                <%= submit_tag "Resolve" %>
+              <% end %>
+            </details>
+          <% else %>
+            -
+          <% end %>
+        </td>
+      </tr>
+    <% end %>
+  </tbody>
+</table>

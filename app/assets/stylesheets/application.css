@@ -1,0 +1,119 @@
+/*
+ * This is a manifest file that'll be compiled into application.css.
+ *
+ * With Propshaft, assets are served efficiently without preprocessing steps. You can still include
+ * application-wide styles in this file, but keep in mind that CSS precedence will follow the standard
+ * cascading order, meaning styles declared later in the document or manifest will override earlier ones,
+ * depending on specificity.
+ *
+ * Consider organizing styles into separate files for maintainability.
+ */
+
+body {
+  margin: 2rem auto;
+  max-width: 72rem;
+  padding: 0 1rem;
+  line-height: 1.45;
+}
+
+header {
+  border-bottom: 1px solid #ccc;
+  margin-bottom: 1.5rem;
+  padding-bottom: 1rem;
+}
+
+nav {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+nav form {
+  display: inline;
+}
+
+fieldset {
+  margin: 1rem 0;
+}
+
+label {
+  display: block;
+  margin: 0.75rem 0;
+}
+
+input[type="text"],
+input[type="email"],
+input[type="number"],
+select,
+textarea {
+  box-sizing: border-box;
+  max-width: 100%;
+  width: 32rem;
+}
+
+textarea {
+  min-height: 8rem;
+}
+
+table {
+  border-collapse: collapse;
+  margin: 1rem 0;
+  width: 100%;
+}
+
+th,
+td {
+  border: 1px solid #ccc;
+  padding: 0.35rem 0.5rem;
+  text-align: left;
+  vertical-align: top;
+}
+
+.flash,
+.errors,
+.status {
+  border: 1px solid #999;
+  padding: 0.75rem;
+}
+
+.notice {
+  background: #f4fff4;
+}
+
+.alert,
+.errors,
+.bad {
+  background: #fff4f4;
+}
+
+.good {
+  background: #f4fff4;
+}
+
+.muted {
+  color: #555;
+}
+
+.email-body {
+  border: 1px solid #ccc;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  max-width: 65rem;
+  overflow-x: auto;
+  padding: 1rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.inline-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.log-metadata {
+  margin: 0;
+  max-width: 28rem;
+  overflow-x: auto;
+  white-space: pre-wrap;
+}

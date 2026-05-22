@@ -1,0 +1,152 @@
+# Production Configuration
+
+## Required Services
+
+- Ruby 4.0.5 through mise or an equivalent runtime.
+- PostgreSQL for all durable business data.
+- Redis for Sidekiq only.
+- Postmark inbound and outbound server.
+- Persistent shared storage for `EMAIL_ATTACHMENT_STORAGE_ROOT`, or a mounted volume with backups.
+
+## Environment
+
+Use environment variables or Rails credentials. Required variables are listed in `.env.example`.
+
+- `APP_URL`: canonical HTTPS origin used for archive and unsubscribe links.
+- `MAIL_DOMAIN`: list domain, for example `lists.example.com`.
+- `MAIL_FROM`: authenticated sender owned by the app, not the original author.
+- `POSTMARK_SERVER_TOKEN`: Postmark server token for outbound mail.
+- `POSTMARK_MESSAGE_STREAM`: Postmark outbound stream.
+- `POSTMARK_WEBHOOK_TOKEN`: bearer secret for Postmark webhooks. Alternatively set `POSTMARK_WEBHOOK_USERNAME` and `POSTMARK_WEBHOOK_PASSWORD` and configure Basic Auth in Postmark.
+- `DATABASE_URL` or the production database fields in `config/database.yml`.
+- `REDIS_URL`: Redis used by Sidekiq.
+- `ADMIN_EMAIL`: first admin created by `bin/rails db:seed`.
+- `EMAIL_ATTACHMENT_STORAGE_ROOT`: persistent attachment storage path.
+
+## Deploy Order
+
+1. Provision PostgreSQL and Redis.
+2. Configure Rails secrets and all environment variables.
+3. Deploy app code.
+4. Run `bin/rails db:migrate`.
+5. Run `ADMIN_EMAIL=admin@example.com bin/rails db:seed`.
+6. Start the web process.
+7. Start Sidekiq with `bundle exec sidekiq -C config/sidekiq.yml`.
+8. Configure Postmark webhooks after the web origin is reachable.
+
+## Postmark Setup
+
+Configure and verify the sending domain in Postmark:
+
+- SPF for the sending domain.
+- DKIM for the sending domain.
+- Return-Path / bounce domain where available.
+- DMARC policy aligned with the app-owned sender domain.
+
+Inbound webhook endpoints:
+
+- `POST /webhooks/postmark/inbound`
+- `POST /webhooks/postmark/bounce`
+- `POST /webhooks/postmark/complaint`
+- `POST /webhooks/postmark/suppression`
+- `POST /webhooks/postmark/delivery`
+
+Use HTTPS. Add either an `Authorization: Bearer POSTMARK_WEBHOOK_TOKEN` header through a proxy rule or configure Basic Auth in each Postmark webhook URL. Webhook requests are recorded in `webhook_events` before processing, so failed events can be replayed with the stored payload.
+
+## Inbound Processing Contract
+
+Inbound webhooks are persisted before asynchronous processing. Inbound processing resolves the discussion group from `To` and `Cc`, rejects auto-submitted mail, list-loop mail, reflected Rubylist delivery headers, duplicate `Message-ID`s, recent duplicate content without a stable `Message-ID`, and mail with explicit DMARC failure. Accepted mail is checked against the group posting policy, archived as plain text, linked to a thread through `In-Reply-To` and `References`, and then queued for moderation or Sidekiq fan-out.
+
+## Moderation Contract
+
+Moderation records are durable and visible in the admin backend. Decisions are accepted only while a record is pending; duplicate submissions after approval or rejection are ignored, logged to `operation_logs`, and do not enqueue another distribution job. Approved messages are archived and distributed through Sidekiq. Rejected messages remain archived as rejected records and are not distributed.
+
+## Email Delivery Contract
+
+Rubylist does not impersonate the original author in `From`. Discussion mail uses an app-owned sender such as:
+
+`Original Author via Group <rubylist@lists.example.com>`
+
+Replies go to the group posting address through `Reply-To`. Outbound messages include `List-Id`, `List-Post`, `List-Unsubscribe`, `List-Unsubscribe-Post`, and `List-Archive`. Each outbound message also sends `X-PM-Metadata-delivery-record-id`, which Postmark returns in webhook metadata so delivery, bounce, complaint, and suppression events can be applied to the exact `delivery_records` row. Successful Postmark handoff changes a delivery record to `submitted`, stores the Postmark response payload, and preserves Postmark `MessageID` when the provider returns it. A submitted delivery without a provider message id is logged as an operation warning because webhook correlation will depend on metadata alone. Final delivery, bounce, complaint, and suppression states are driven by webhooks.
+
+## Authentication Operations
+
+Login links and verification codes expire, can be consumed once, and are stored only as HMAC digests. Issued, consumed, expired, replayed, and invalid attempts are written to `audit_logs`. Audit metadata deliberately records the login method, email when known, and failure reason, but not the raw token or verification code.
+
+## Queues
+
+Sidekiq queues are configured in `config/sidekiq.yml`:
+
+- `critical`
+- `inbound`
+- `outbound`
+- `notifications`
+- `maintenance`
+
+Run at least one Sidekiq process. Scale `outbound` workers horizontally when fan-out latency grows. Keep web and Sidekiq releases on the same code revision during migrations.
+
+Maintenance jobs in this codebase:
+
+- `Auth::CleanupExpiredChallengesJob`
+- `Email::CleanupOldWebhookEventsJob`
+- `Email::RecoverDeliveryQueueJob`
+- `Email::ReplayWebhookEventsJob`
+
+Schedule them with your platform scheduler or cron:
+
+```sh
+bin/rails rubylist:maintenance:enqueue
+bin/rails rubylist:maintenance:cleanup_auth_challenges
+bin/rails rubylist:maintenance:cleanup_webhook_events
+bin/rails rubylist:maintenance:recover
+```
+
+Admins can also enqueue cleanup and recovery jobs from the system status page.
+
+## Rate Limiting
+
+`Rack::Attack` throttles login attempts by IP and email and throttles Postmark webhook volume by IP. Tune the limits in `config/initializers/rack_attack.rb` for your traffic and Postmark retry behavior.
+
+## Attachments
+
+Inbound attachments are accepted only when both size and MIME type are allowed by the group. Accepted files are stored under `EMAIL_ATTACHMENT_STORAGE_ROOT` and downloaded with `Content-Disposition: attachment`. Dangerous content is not rendered inline. Back up the attachment store together with PostgreSQL.
+
+## Logs And Operations
+
+Use structured platform logs for Rails and Sidekiq stdout. Application-level operation events are stored in `operation_logs`; audit-sensitive state changes are stored in `audit_logs`. Admins can inspect the latest audit and operation log entries in the admin backend. Delivery records, webhook events, and suppressions have dedicated admin pages for manual inspection and handling. Delivery jobs first claim a durable `delivery_records` row as `delivering`, which prevents duplicate Sidekiq jobs from sending the same recipient message at the same time. Manual delivery retry resets attempts and requeues a Sidekiq delivery job. Manual suppressions prevent future fan-out to the address and mark matching memberships undeliverable; resolving a suppression does not automatically reactivate memberships, so an admin must explicitly reactivate the affected membership after verifying the address. The admin system page shows recent failed webhooks, failed deliveries, operation logs, Sidekiq queue health, Sidekiq retry/dead counts, and key counts. Operators can retry failed delivery records, replay individual webhook events, bulk-replay failed or stale webhook events, recover queued delivery jobs from durable records, and enqueue routine maintenance jobs from that page. Replays use the persisted `webhook_events.payload`, which keeps external webhook handling testable and recoverable. Duplicate webhook jobs skip events that are already processed or currently being processed; a processing event older than 30 minutes can be reclaimed by a retry or manual replay.
+
+Alert on:
+
+- Sidekiq queue latency.
+- Sidekiq retry/dead job growth.
+- `webhook_events.failed` growth.
+- `delivery_records.retry_exhausted` growth.
+- High bounce or complaint rates.
+- PostgreSQL connection saturation and replication lag.
+- Redis memory pressure.
+- Attachment storage capacity.
+
+## Backups And Recovery
+
+Back up PostgreSQL with point-in-time recovery if available. Back up attachment storage on the same retention schedule. Redis does not hold durable business state; losing Redis loses queued jobs, so run `bin/rails rubylist:maintenance:recover` or use the admin system page to replay recoverable webhook events and re-enqueue recoverable `queued`, `failed`, or stale `delivering` delivery records.
+
+Recovery checklist:
+
+1. Restore PostgreSQL.
+2. Restore attachment storage.
+3. Boot web and Sidekiq.
+4. Run `bin/rails rubylist:maintenance:status`.
+5. Run `bin/rails rubylist:maintenance:recover` or enqueue the recovery jobs from the admin system page.
+6. Confirm Postmark webhooks are active.
+
+## Capacity Planning
+
+Plan database indexes and Sidekiq capacity around messages per day, average group size, and attachment volume. Fan-out creates one `delivery_records` row per recipient. A post to a 10,000 member list creates 10,000 outbound jobs and records. Scale outbound workers, database connections, and Postmark sending limits accordingly.
+
+## Security Notes
+
+- Do not expose webhook endpoints without bearer or Basic Auth verification.
+- Do not store login tokens or codes in plaintext.
+- Use HTTPS and secure cookies in production.
+- Keep `MAIL_FROM` on a Postmark-authenticated domain.
+- Keep admin creation restricted to deployment-time seeding or database-managed role changes.

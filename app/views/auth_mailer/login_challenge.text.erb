@@ -1,0 +1,15 @@
+Rubylist login
+
+This login request expires at <%= @challenge.expires_at.utc.iso8601 %> and can be used once.
+
+<% if @challenge.magic_link? %>
+Open this link to sign in:
+
+<%= @magic_link %>
+<% else %>
+Enter this verification code:
+
+<%= @secret %>
+<% end %>
+
+If you did not request this login, ignore this email.

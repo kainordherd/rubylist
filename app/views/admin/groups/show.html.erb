@@ -1,0 +1,83 @@
+<% content_for :title, "Admin #{@group.name}" %>
+
+<p><%= link_to "Edit group", edit_admin_group_path(@group) %></p>
+
+<h2><%= @group.name %></h2>
+<dl>
+  <dt>Posting address</dt>
+  <dd><%= @group.posting_address %></dd>
+  <dt>List-Id</dt>
+  <dd><%= @group.list_id %></dd>
+  <dt>Status</dt>
+  <dd><%= @group.status.humanize %></dd>
+  <dt>Posting policy</dt>
+  <dd><%= @group.posting_policy.humanize %></dd>
+  <dt>Moderation policy</dt>
+  <dd><%= @group.moderation_policy.humanize %></dd>
+</dl>
+
+<details open>
+  <summary>Invite member</summary>
+  <%= form_with url: admin_group_memberships_path(@group) do |form| %>
+    <%= label_tag :email, "Email address" %>
+    <%= email_field_tag :email, nil, required: true %>
+    <%= label_tag :role, "Role" %>
+    <%= select_tag :role, options_for_select(Membership.roles.keys.map { |value| [value.humanize, value] }) %>
+    <%= form.submit "Invite" %>
+  <% end %>
+</details>
+
+<h3>Members</h3>
+<table>
+  <thead>
+    <tr>
+      <th>Email</th>
+      <th>Role</th>
+      <th>Status</th>
+      <th>Delivery</th>
+      <th>Moderation</th>
+      <th>Actions</th>
+    </tr>
+  </thead>
+  <tbody>
+    <% @memberships.each do |membership| %>
+      <tr>
+        <td><%= membership.user.email %></td>
+        <td><%= membership.role.humanize %></td>
+        <td><%= membership.status.humanize %></td>
+        <td><%= membership.delivery_enabled? ? "enabled" : "disabled" %></td>
+        <td><%= membership.moderation_required? ? "required" : "not required" %></td>
+        <td>
+          <details>
+            <summary>Edit</summary>
+            <%= form_with url: admin_group_membership_path(@group, membership), method: :patch do %>
+              <%= label_tag :role, "Role" %>
+              <%= select_tag :role, options_for_select(Membership.roles.keys.map { |value| [value.humanize, value] }, membership.role) %>
+              <%= hidden_field_tag :delivery_enabled, "0" %>
+              <label><%= check_box_tag :delivery_enabled, "1", membership.delivery_enabled %> delivery enabled</label>
+              <%= hidden_field_tag :moderation_required, "0" %>
+              <label><%= check_box_tag :moderation_required, "1", membership.moderation_required %> moderation required</label>
+              <%= submit_tag "Save" %>
+            <% end %>
+          </details>
+          <div class="inline-actions">
+          <%= button_to "Suspend", suspend_admin_group_membership_path(@group, membership), method: :patch %>
+          <%= button_to "Reactivate", reactivate_admin_group_membership_path(@group, membership), method: :patch %>
+          <%= button_to "Remove", admin_group_membership_path(@group, membership), method: :delete %>
+          </div>
+        </td>
+      </tr>
+    <% end %>
+  </tbody>
+</table>
+
+<h3>Pending moderation</h3>
+<% if @pending_moderation.any? %>
+  <ul>
+    <% @pending_moderation.each do |record| %>
+      <li><%= link_to record.email_message.subject, admin_moderation_index_path %> from <%= record.email_message.from_email %></li>
+    <% end %>
+  </ul>
+<% else %>
+  <p>No messages are pending moderation.</p>
+<% end %>

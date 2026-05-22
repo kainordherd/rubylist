@@ -1,0 +1,27 @@
+<% content_for :title, "Admin groups" %>
+
+<h2>Admin groups</h2>
+<p><%= link_to "Create group", new_admin_group_path %></p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Name</th>
+      <th>Address</th>
+      <th>Status</th>
+      <th>Members</th>
+      <th>Messages</th>
+    </tr>
+  </thead>
+  <tbody>
+    <% @groups.each do |group| %>
+      <tr>
+        <td><%= link_to group.name, admin_group_path(group) %></td>
+        <td><%= group.posting_address %></td>
+        <td><%= group.status.humanize %></td>
+        <td><%= group.memberships.count %></td>
+        <td><%= group.email_messages.count %></td>
+      </tr>
+    <% end %>
+  </tbody>
+</table>

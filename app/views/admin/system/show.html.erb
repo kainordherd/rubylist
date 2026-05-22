@@ -1,0 +1,166 @@
+<% content_for :title, "System status" %>
+
+<h2>System status</h2>
+
+<h3>Service checks</h3>
+<table>
+  <tbody>
+    <% @service_status.each do |name, status| %>
+      <tr>
+        <th><%= name.to_s.humanize %></th>
+        <td class="<%= status == "ok" ? "good" : "bad" %>"><%= status %></td>
+      </tr>
+    <% end %>
+  </tbody>
+</table>
+
+<h3>Application counts</h3>
+<table>
+  <tbody>
+    <% @counts.each do |name, count| %>
+      <tr>
+        <th><%= name.to_s.humanize %></th>
+        <td><%= count %></td>
+      </tr>
+    <% end %>
+  </tbody>
+</table>
+
+<h3>Maintenance</h3>
+<fieldset>
+  <legend>Cleanup jobs</legend>
+  <div>
+    <%= button_to "Clean expired login challenges", admin_maintenance_cleanup_auth_challenges_path %>
+    <%= button_to "Clean old webhook events", admin_maintenance_cleanup_webhook_events_path %>
+  </div>
+</fieldset>
+<fieldset>
+  <legend>Recovery jobs</legend>
+  <div>
+    <%= button_to "Recover queued deliveries", admin_maintenance_recover_delivery_queue_path %>
+    <%= button_to "Replay failed webhooks", admin_maintenance_replay_webhook_events_path %>
+  </div>
+</fieldset>
+
+<h3>Delivery status counts</h3>
+<p><%= link_to "View delivery records", admin_deliveries_path %></p>
+<table>
+  <tbody>
+    <% @delivery_status_counts.each do |name, count| %>
+      <tr>
+        <th><%= name.to_s.humanize %></th>
+        <td><%= count %></td>
+      </tr>
+    <% end %>
+  </tbody>
+</table>
+
+<h3>Webhook status counts</h3>
+<p>
+  <%= link_to "View webhook events", admin_webhook_events_path %>
+  |
+  <%= link_to "View suppressions", admin_suppressions_path %>
+</p>
+<table>
+  <tbody>
+    <% @webhook_status_counts.each do |name, count| %>
+      <tr>
+        <th><%= name.to_s.humanize %></th>
+        <td><%= count %></td>
+      </tr>
+    <% end %>
+  </tbody>
+</table>
+
+<h3>Sidekiq</h3>
+<table>
+  <tbody>
+    <% if @sidekiq_status[:error] %>
+      <tr>
+        <th>Error</th>
+        <td class="bad"><%= @sidekiq_status[:error] %></td>
+      </tr>
+    <% else %>
+      <tr><th>Processed</th><td><%= @sidekiq_status[:processed] %></td></tr>
+      <tr><th>Failed</th><td><%= @sidekiq_status[:failed] %></td></tr>
+      <tr><th>Scheduled</th><td><%= @sidekiq_status[:scheduled] %></td></tr>
+      <tr><th>Retries</th><td><%= @sidekiq_status[:retries] %></td></tr>
+      <tr><th>Dead</th><td><%= @sidekiq_status[:dead] %></td></tr>
+      <tr><th>Processes</th><td><%= @sidekiq_status[:processes] %></td></tr>
+      <% @sidekiq_status[:queues].each do |queue| %>
+        <tr>
+          <th>Queue <%= queue[:name] %></th>
+          <td><%= queue[:size] %> jobs, <%= queue[:latency] %> seconds latency</td>
+        </tr>
+      <% end %>
+    <% end %>
+  </tbody>
+</table>
+
+<h3>Recent delivery failures</h3>
+<table>
+  <thead>
+    <tr>
+      <th>ID</th>
+      <th>Recipient</th>
+      <th>Status</th>
+      <th>Error</th>
+      <th>Action</th>
+    </tr>
+  </thead>
+  <tbody>
+    <% @recent_failures.each do |delivery| %>
+      <tr>
+        <td><%= delivery.id %></td>
+        <td><%= delivery.recipient_email %></td>
+        <td><%= delivery.status.humanize %></td>
+        <td><%= delivery.last_error %></td>
+        <td><%= button_to "Retry", retry_admin_delivery_path(delivery), method: :patch %></td>
+      </tr>
+    <% end %>
+  </tbody>
+</table>
+
+<h3>Failed webhooks</h3>
+<table>
+  <thead>
+    <tr>
+      <th>ID</th>
+      <th>Type</th>
+      <th>Error</th>
+      <th>Action</th>
+    </tr>
+  </thead>
+  <tbody>
+    <% @failed_webhooks.each do |event| %>
+      <tr>
+        <td><%= event.id %></td>
+        <td><%= event.event_type %></td>
+        <td><%= event.last_error %></td>
+        <td><%= button_to "Replay", replay_admin_webhook_event_path(event), method: :patch %></td>
+      </tr>
+    <% end %>
+  </tbody>
+</table>
+
+<h3>Operation log</h3>
+<table>
+  <thead>
+    <tr>
+      <th>Time</th>
+      <th>Severity</th>
+      <th>Component</th>
+      <th>Message</th>
+    </tr>
+  </thead>
+  <tbody>
+    <% @recent_operations.each do |entry| %>
+      <tr>
+        <td><%= entry.occurred_at.to_fs(:long) %></td>
+        <td><%= entry.severity.humanize %></td>
+        <td><%= entry.component %></td>
+        <td><%= entry.message %></td>
+      </tr>
+    <% end %>
+  </tbody>
+</table>
