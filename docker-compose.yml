@@ -1,0 +1,113 @@
+name: rubylist
+
+x-app: &app
+  image: ${RUBYLIST_IMAGE:-ghcr.io/kainordherd/rubylist}:${RUBYLIST_IMAGE_TAG:-latest}
+  build:
+    context: .
+    dockerfile: Dockerfile
+    target: app
+  environment:
+    RAILS_ENV: production
+    RACK_ENV: production
+    PORT: 3000
+    DATABASE_URL: ${DATABASE_URL:-postgres://rubylist:${POSTGRES_PASSWORD:-rubylist}@postgres:5432/${POSTGRES_DB:-rubylist_production}}
+    REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
+    RAILS_MASTER_KEY: ${RAILS_MASTER_KEY:-}
+    RAILS_LOG_LEVEL: ${RAILS_LOG_LEVEL:-info}
+    RAILS_MAX_THREADS: ${RAILS_MAX_THREADS:-5}
+    WEB_CONCURRENCY: ${WEB_CONCURRENCY:-1}
+    APP_URL: ${APP_URL:-https://lists.example.com}
+    MAIL_DOMAIN: ${MAIL_DOMAIN:-lists.example.com}
+    INBOUND_MAIL_DOMAIN: ${INBOUND_MAIL_DOMAIN:-lists.example.com}
+    SYSTEM_MAIL_FROM: ${SYSTEM_MAIL_FROM:-Rubylist <system@lists.example.com>}
+    LOGIN_MAIL_FROM: ${LOGIN_MAIL_FROM:-Rubylist Login <login@lists.example.com>}
+    NOTIFICATIONS_MAIL_FROM: ${NOTIFICATIONS_MAIL_FROM:-Rubylist Notifications <notifications@lists.example.com>}
+    POSTMARK_SERVER_TOKEN: ${POSTMARK_SERVER_TOKEN:-}
+    POSTMARK_MESSAGE_STREAM: ${POSTMARK_MESSAGE_STREAM:-outbound}
+    POSTMARK_SYSTEM_MESSAGE_STREAM: ${POSTMARK_SYSTEM_MESSAGE_STREAM:-outbound}
+    POSTMARK_DISCUSSION_MESSAGE_STREAM: ${POSTMARK_DISCUSSION_MESSAGE_STREAM:-outbound}
+    POSTMARK_WEBHOOK_TOKEN: ${POSTMARK_WEBHOOK_TOKEN:-}
+    POSTMARK_WEBHOOK_USERNAME: ${POSTMARK_WEBHOOK_USERNAME:-}
+    POSTMARK_WEBHOOK_PASSWORD: ${POSTMARK_WEBHOOK_PASSWORD:-}
+    SIDEKIQ_CONCURRENCY: ${SIDEKIQ_CONCURRENCY:-10}
+    ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@example.com}
+    EMAIL_ATTACHMENT_STORAGE_ROOT: ${EMAIL_ATTACHMENT_STORAGE_ROOT:-/rails/storage/email_attachments}
+  volumes:
+    - attachments:/rails/storage/email_attachments
+
+services:
+  migrate:
+    <<: *app
+    command: ["bin/rails", "db:migrate"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: "no"
+
+  app:
+    <<: *app
+    command: ["bin/rails", "server", "-b", "0.0.0.0"]
+    ports:
+      - "${APP_PORT:-3000}:3000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:3000/up >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+  worker:
+    <<: *app
+    command: ["bundle", "exec", "sidekiq", "-C", "config/sidekiq.yml"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-rubylist}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-rubylist}
+      POSTGRES_DB: ${POSTGRES_DB:-rubylist_production}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-rubylist} -d ${POSTGRES_DB:-rubylist_production}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redis-data:/data
+    command: ["redis-server", "--appendonly", "yes"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  attachments:
+  postgres-data:
+  redis-data:

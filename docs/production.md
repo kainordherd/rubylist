@@ -10,7 +10,7 @@
 
 ## Environment
 
-Use environment variables or Rails credentials. Required variables are listed in `.env.example`.
+Use environment variables or Rails credentials. Development defaults are listed in `.env.example`; production defaults are listed in `.env.prod.example`.
 
 - `APP_URL`: canonical HTTPS origin used for archive and unsubscribe links.
 - `MAIL_DOMAIN`: list domain, for example `lists.example.com`.
@@ -28,13 +28,20 @@ Use environment variables or Rails credentials. Required variables are listed in
 ## Deploy Order
 
 1. Provision PostgreSQL and Redis.
-2. Configure Rails secrets and all environment variables.
-3. Deploy app code.
-4. Run `bin/rails db:migrate`.
-5. Run `ADMIN_EMAIL=admin@example.com bin/rails db:seed`.
-6. Start the web process.
-7. Start Sidekiq with `bundle exec sidekiq -C config/sidekiq.yml`.
-8. Configure Postmark webhooks after the web origin is reachable.
+2. Configure Rails secrets and all environment variables in `.env.prod`.
+3. Pull the release image with `docker compose --env-file .env.prod pull`.
+4. Start the stack with `docker compose --env-file .env.prod up -d`.
+5. Let the one-shot `migrate` service finish successfully before `app` and `worker` start.
+6. Run `docker compose --env-file .env.prod run --rm app bin/rails db:seed` after first deploy or when seed data intentionally changes.
+7. Configure Postmark webhooks after the web origin is reachable.
+
+The default production compose file runs:
+
+- `migrate`: `bin/rails db:migrate`
+- `app`: `bin/rails server -b 0.0.0.0`
+- `worker`: `bundle exec sidekiq -C config/sidekiq.yml`
+
+Pushing any tag publishes `ghcr.io/kainordherd/rubylist` and creates a GitHub Release. The release workflow builds a single Linux image with BuildKit cache and no multi-architecture emulation so tag publishing stays fast.
 
 ## Postmark Setup
 

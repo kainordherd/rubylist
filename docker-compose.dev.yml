@@ -1,0 +1,96 @@
+services:
+  migrate:
+    image: rubylist-dev
+    build:
+      target: dev
+    command: ["bin/rails", "db:prepare"]
+    environment:
+      RAILS_ENV: development
+      RACK_ENV: development
+      APP_URL: ${APP_URL:-http://localhost:3000}
+      DATABASE_URL: ${DATABASE_URL:-postgres://rubylist:rubylist@postgres:5432/rubylist_development}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
+      MAIL_DOMAIN: ${MAIL_DOMAIN:-localhost}
+      INBOUND_MAIL_DOMAIN: ${INBOUND_MAIL_DOMAIN:-localhost}
+      SYSTEM_MAIL_FROM: ${SYSTEM_MAIL_FROM:-Rubylist <system@localhost>}
+      LOGIN_MAIL_FROM: ${LOGIN_MAIL_FROM:-Rubylist Login <login@localhost>}
+      NOTIFICATIONS_MAIL_FROM: ${NOTIFICATIONS_MAIL_FROM:-Rubylist Notifications <notifications@localhost>}
+      POSTMARK_SERVER_TOKEN: ${POSTMARK_SERVER_TOKEN:-dev-postmark-token}
+      POSTMARK_MESSAGE_STREAM: ${POSTMARK_MESSAGE_STREAM:-outbound}
+      POSTMARK_SYSTEM_MESSAGE_STREAM: ${POSTMARK_SYSTEM_MESSAGE_STREAM:-outbound}
+      POSTMARK_DISCUSSION_MESSAGE_STREAM: ${POSTMARK_DISCUSSION_MESSAGE_STREAM:-outbound}
+      POSTMARK_WEBHOOK_TOKEN: ${POSTMARK_WEBHOOK_TOKEN:-dev-webhook-token}
+      SIDEKIQ_CONCURRENCY: ${SIDEKIQ_CONCURRENCY:-5}
+      EMAIL_ATTACHMENT_STORAGE_ROOT: ${EMAIL_ATTACHMENT_STORAGE_ROOT:-/rails/storage/email_attachments}
+      RAILS_LOG_LEVEL: ${RAILS_LOG_LEVEL:-debug}
+    volumes:
+      - .:/rails
+      - bundle-cache:/usr/local/bundle
+
+  app:
+    image: rubylist-dev
+    build:
+      target: dev
+    command: ["bin/rails", "server", "-b", "0.0.0.0"]
+    environment:
+      RAILS_ENV: development
+      RACK_ENV: development
+      APP_URL: ${APP_URL:-http://localhost:3000}
+      DATABASE_URL: ${DATABASE_URL:-postgres://rubylist:rubylist@postgres:5432/rubylist_development}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
+      MAIL_DOMAIN: ${MAIL_DOMAIN:-localhost}
+      INBOUND_MAIL_DOMAIN: ${INBOUND_MAIL_DOMAIN:-localhost}
+      SYSTEM_MAIL_FROM: ${SYSTEM_MAIL_FROM:-Rubylist <system@localhost>}
+      LOGIN_MAIL_FROM: ${LOGIN_MAIL_FROM:-Rubylist Login <login@localhost>}
+      NOTIFICATIONS_MAIL_FROM: ${NOTIFICATIONS_MAIL_FROM:-Rubylist Notifications <notifications@localhost>}
+      POSTMARK_SERVER_TOKEN: ${POSTMARK_SERVER_TOKEN:-dev-postmark-token}
+      POSTMARK_MESSAGE_STREAM: ${POSTMARK_MESSAGE_STREAM:-outbound}
+      POSTMARK_SYSTEM_MESSAGE_STREAM: ${POSTMARK_SYSTEM_MESSAGE_STREAM:-outbound}
+      POSTMARK_DISCUSSION_MESSAGE_STREAM: ${POSTMARK_DISCUSSION_MESSAGE_STREAM:-outbound}
+      POSTMARK_WEBHOOK_TOKEN: ${POSTMARK_WEBHOOK_TOKEN:-dev-webhook-token}
+      SIDEKIQ_CONCURRENCY: ${SIDEKIQ_CONCURRENCY:-5}
+      EMAIL_ATTACHMENT_STORAGE_ROOT: ${EMAIL_ATTACHMENT_STORAGE_ROOT:-/rails/storage/email_attachments}
+      RAILS_LOG_LEVEL: ${RAILS_LOG_LEVEL:-debug}
+    volumes:
+      - .:/rails
+      - bundle-cache:/usr/local/bundle
+      - attachments:/rails/storage/email_attachments
+
+  worker:
+    image: rubylist-dev
+    build:
+      target: dev
+    environment:
+      RAILS_ENV: development
+      RACK_ENV: development
+      APP_URL: ${APP_URL:-http://localhost:3000}
+      DATABASE_URL: ${DATABASE_URL:-postgres://rubylist:rubylist@postgres:5432/rubylist_development}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
+      MAIL_DOMAIN: ${MAIL_DOMAIN:-localhost}
+      INBOUND_MAIL_DOMAIN: ${INBOUND_MAIL_DOMAIN:-localhost}
+      SYSTEM_MAIL_FROM: ${SYSTEM_MAIL_FROM:-Rubylist <system@localhost>}
+      LOGIN_MAIL_FROM: ${LOGIN_MAIL_FROM:-Rubylist Login <login@localhost>}
+      NOTIFICATIONS_MAIL_FROM: ${NOTIFICATIONS_MAIL_FROM:-Rubylist Notifications <notifications@localhost>}
+      POSTMARK_SERVER_TOKEN: ${POSTMARK_SERVER_TOKEN:-dev-postmark-token}
+      POSTMARK_MESSAGE_STREAM: ${POSTMARK_MESSAGE_STREAM:-outbound}
+      POSTMARK_SYSTEM_MESSAGE_STREAM: ${POSTMARK_SYSTEM_MESSAGE_STREAM:-outbound}
+      POSTMARK_DISCUSSION_MESSAGE_STREAM: ${POSTMARK_DISCUSSION_MESSAGE_STREAM:-outbound}
+      POSTMARK_WEBHOOK_TOKEN: ${POSTMARK_WEBHOOK_TOKEN:-dev-webhook-token}
+      SIDEKIQ_CONCURRENCY: ${SIDEKIQ_CONCURRENCY:-5}
+      EMAIL_ATTACHMENT_STORAGE_ROOT: ${EMAIL_ATTACHMENT_STORAGE_ROOT:-/rails/storage/email_attachments}
+      RAILS_LOG_LEVEL: ${RAILS_LOG_LEVEL:-debug}
+    volumes:
+      - .:/rails
+      - bundle-cache:/usr/local/bundle
+      - attachments:/rails/storage/email_attachments
+
+  postgres:
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-rubylist}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-rubylist}
+      POSTGRES_DB: ${POSTGRES_DB:-rubylist_development}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-rubylist} -d ${POSTGRES_DB:-rubylist_development}"]
+
+volumes:
+  bundle-cache:

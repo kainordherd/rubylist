@@ -24,9 +24,19 @@ bin/rails server
 bundle exec sidekiq -C config/sidekiq.yml
 ```
 
-Local PostgreSQL and Redis must be running before `db:prepare` and Sidekiq.
-For local infrastructure, run `docker compose up -d postgres redis`, then use
-`DATABASE_URL=postgres://rubylist:rubylist@localhost:5432/rubylist_development`.
+For Docker-based local development:
+
+```sh
+cp .env.example .env
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
+```
+
+The `migrate` service runs `bin/rails db:prepare` before the Rails `app`
+service starts. The default stack also starts Sidekiq as `worker`.
+
+If you run Rails directly on the host, start only PostgreSQL and Redis with
+`docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d postgres redis`,
+then use `DATABASE_URL=postgres://rubylist:rubylist@localhost:5432/rubylist_development`.
 For tests, use `DATABASE_URL=postgres://rubylist:rubylist@localhost:5432/rubylist_test bin/rails test`.
 If those host ports are already taken, set `POSTGRES_PORT` and `REDIS_PORT`
 when starting compose and use the matching port in `DATABASE_URL`.
@@ -42,3 +52,9 @@ bin/brakeman
 
 See [docs/production.md](docs/production.md) for deployment, Postmark, DNS,
 operations, backup/recovery, and capacity planning.
+
+## Releases
+
+Pushing any tag creates a GitHub Release and publishes the Docker image to
+GHCR as `ghcr.io/kainordherd/rubylist:<tag>`, the same tag without a leading
+`v`, and `latest`.

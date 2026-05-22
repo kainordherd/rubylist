@@ -1,0 +1,14 @@
+.git
+.github
+.bundle
+.env
+.env.*
+!.env.example
+!.env.prod.example
+log/*
+tmp/*
+storage/*
+public/assets
+vendor/bundle
+coverage
+.DS_Store
