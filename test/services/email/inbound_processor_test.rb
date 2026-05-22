@@ -301,7 +301,7 @@ class Email::InboundProcessorTest < ActiveSupport::TestCase
     Email::InboundProcessor.new(event).call
 
     message = group.email_messages.sole
-    assert_match(/\A<rubylist-[^@]+@localhost>\z/, message.message_id)
+    assert_match(/\A<rubylist-[^@]+@#{Regexp.escape(Rails.application.config.x.mail_domain)}>\z/, message.message_id)
   end
 
   test "duplicate message id rejection uses a synthetic archive id" do
@@ -335,7 +335,7 @@ class Email::InboundProcessorTest < ActiveSupport::TestCase
 
     rejected = group.email_messages.rejected.sole
     assert duplicate_event.reload.processed?
-    assert_match(/\A<rubylist-rejected-[^@]+@localhost>\z/, rejected.message_id)
+    assert_match(/\A<rubylist-rejected-[^@]+@#{Regexp.escape(Rails.application.config.x.mail_domain)}>\z/, rejected.message_id)
     assert_equal original_payload["MessageID"], rejected.metadata["original_message_id"]
     assert_equal "message id already archived", rejected.metadata["rejection_reason"]
   end

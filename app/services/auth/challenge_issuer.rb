@@ -34,7 +34,10 @@ module Auth
         user_agent:,
         metadata: { login_method: }
       )
-      NotificationJob.perform_async("auth_challenge", challenge.id, raw_secret)
+      job_id = NotificationJob.perform_async("auth_challenge", challenge.id, raw_secret)
+      Rails.logger.info do
+        "auth.challenge_notification_enqueued challenge_id=#{challenge.id} login_method=#{login_method} job_id=#{job_id}"
+      end
       challenge
     end
 

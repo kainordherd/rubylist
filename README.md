@@ -33,6 +33,10 @@ docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
 
 The `migrate` service runs `bin/rails db:prepare` before the Rails `app`
 service starts. The default stack also starts Sidekiq as `worker`.
+Development mail defaults to file delivery, so login links and verification
+codes are written to `tmp/mail/<recipient>`. Set `MAIL_DELIVERY_METHOD=postmark`
+with a real `POSTMARK_SERVER_TOKEN` when you want development to send through
+Postmark.
 
 If you run Rails directly on the host, start only PostgreSQL and Redis with
 `docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d postgres redis`,

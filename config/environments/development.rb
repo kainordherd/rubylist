@@ -30,14 +30,28 @@ Rails.application.configure do
 
   config.action_mailer.raise_delivery_errors = true
 
-  config.action_mailer.delivery_method = :file
-  config.action_mailer.file_settings = { location: Rails.root.join("tmp/mail") }
+  mail_delivery_method = ENV.fetch("MAIL_DELIVERY_METHOD", "file").downcase
+  case mail_delivery_method
+  when "file"
+    config.action_mailer.delivery_method = :file
+    config.action_mailer.file_settings = { location: Rails.root.join("tmp/mail") }
+  when "postmark"
+    config.action_mailer.delivery_method = :postmark
+    config.action_mailer.postmark_settings = {
+      api_token: ENV.fetch("POSTMARK_SERVER_TOKEN")
+    }
+  else
+    raise ArgumentError, "Unsupported MAIL_DELIVERY_METHOD=#{mail_delivery_method.inspect}; expected file or postmark"
+  end
 
   # Make template changes take effect immediately.
   config.action_mailer.perform_caching = false
 
   # Set localhost to be used by links generated in mailer templates.
-  config.action_mailer.default_url_options = { host: "localhost", port: 3000 }
+  app_uri = URI(Rails.application.config.x.app_url)
+  mailer_url_options = { host: app_uri.host, protocol: "#{app_uri.scheme}://" }
+  mailer_url_options[:port] = app_uri.port if app_uri.port && ![ 80, 443 ].include?(app_uri.port)
+  config.action_mailer.default_url_options = mailer_url_options
 
   # Print deprecation notices to the Rails logger.
   config.active_support.deprecation = :log
