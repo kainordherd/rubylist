@@ -1,9 +1,19 @@
+name: rubylist-dev
+
 services:
   migrate:
     image: rubylist-dev
     build:
+      context: .
+      dockerfile: Dockerfile
       target: dev
     command: ["bin/rails", "db:prepare"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: "no"
     environment:
       RAILS_ENV: development
       RACK_ENV: development
@@ -30,10 +40,26 @@ services:
   app:
     image: rubylist-dev
     build:
+      context: .
+      dockerfile: Dockerfile
       target: dev
     command: ["bin/rails", "server", "-b", "0.0.0.0"]
     ports:
       - "${APP_PORT:-3000}:3000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:3000/up >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
     environment:
       RAILS_ENV: development
       RACK_ENV: development
@@ -61,7 +87,18 @@ services:
   worker:
     image: rubylist-dev
     build:
+      context: .
+      dockerfile: Dockerfile
       target: dev
+    command: ["bundle", "exec", "sidekiq", "-C", "config/sidekiq.yml"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
     environment:
       RAILS_ENV: development
       RACK_ENV: development
@@ -87,12 +124,36 @@ services:
       - attachments:/rails/storage/email_attachments
 
   postgres:
+    image: postgres:17
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-rubylist}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-rubylist}
       POSTGRES_DB: ${POSTGRES_DB:-rubylist_development}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-rubylist} -d ${POSTGRES_DB:-rubylist_development}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redis-data:/data
+    command: ["redis-server", "--appendonly", "yes"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
 volumes:
+  attachments:
   bundle-cache:
+  postgres-data:
+  redis-data:

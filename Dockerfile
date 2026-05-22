@@ -11,7 +11,7 @@ ENV BUNDLE_PATH="/usr/local/bundle" \
     PATH="/usr/local/bundle/bin:${PATH}"
 
 RUN apt-get update -qq && \
-    apt-get install --no-install-recommends -y curl libpq5 && \
+    apt-get install --no-install-recommends -y curl libpq5 libyaml-0-2 && \
     rm -rf /var/lib/apt/lists/*
 
 EXPOSE 3000
@@ -24,7 +24,7 @@ ENV RAILS_ENV=production \
     BUNDLE_WITHOUT="development:test"
 
 RUN apt-get update -qq && \
-    apt-get install --no-install-recommends -y build-essential git libpq-dev pkg-config && \
+    apt-get install --no-install-recommends -y build-essential git libpq-dev libyaml-dev pkg-config && \
     rm -rf /var/lib/apt/lists/*
 
 COPY Gemfile Gemfile.lock ./
@@ -47,7 +47,7 @@ ENV RAILS_ENV=development \
     BUNDLE_WITHOUT=""
 
 RUN apt-get update -qq && \
-    apt-get install --no-install-recommends -y build-essential git libpq-dev pkg-config && \
+    apt-get install --no-install-recommends -y build-essential git libpq-dev libyaml-dev pkg-config && \
     rm -rf /var/lib/apt/lists/*
 
 COPY Gemfile Gemfile.lock ./
