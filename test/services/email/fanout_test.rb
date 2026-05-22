@@ -1,14 +1,15 @@
 require "test_helper"
 
 class Email::FanoutTest < ActiveSupport::TestCase
-  test "creates one idempotent delivery per active deliverable member" do
+  test "creates one idempotent delivery per active deliverable member except sender" do
     group = create_group
     sender = create_user(email: "sender@example.com")
     recipient = create_user(email: "recipient@example.com")
-    group.memberships.create!(user: sender, status: :active, joined_at: Time.current)
-    group.memberships.create!(user: recipient, status: :active, joined_at: Time.current)
+    sender_membership = group.memberships.create!(user: sender, status: :active, joined_at: Time.current)
+    recipient_membership = group.memberships.create!(user: recipient, status: :active, joined_at: Time.current)
     message = group.email_messages.create!(
       author: sender,
+      membership: sender_membership,
       subject: "Topic",
       from_email: sender.email,
       body_text: "body",
@@ -19,8 +20,29 @@ class Email::FanoutTest < ActiveSupport::TestCase
 
     2.times { Email::Fanout.new(message).call }
 
-    assert_equal 2, message.delivery_records.count
-    assert_equal 2, Email::DeliverMessageToMemberJob.jobs.size
+    assert_equal 1, message.delivery_records.count
+    assert_equal recipient_membership, message.delivery_records.sole.membership
+    assert_equal 1, Email::DeliverMessageToMemberJob.jobs.size
+  end
+
+  test "skips matching sender email even when author association is absent" do
+    group = create_group
+    sender = create_user(email: "sender-email@example.com")
+    recipient = create_user(email: "recipient-email@example.com")
+    group.memberships.create!(user: sender, status: :active, joined_at: Time.current)
+    recipient_membership = group.memberships.create!(user: recipient, status: :active, joined_at: Time.current)
+    message = group.email_messages.create!(
+      subject: "Topic",
+      from_email: sender.email.upcase,
+      body_text: "body",
+      body_digest: Digest::SHA256.hexdigest("body"),
+      received_at: Time.current,
+      archived_at: Time.current
+    )
+
+    Email::Fanout.new(message).call
+
+    assert_equal [ recipient_membership ], message.delivery_records.map(&:membership)
   end
 
   test "manual requeue clears stale enqueue marker" do

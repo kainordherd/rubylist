@@ -117,3 +117,153 @@ td {
   overflow-x: auto;
   white-space: pre-wrap;
 }
+
+body.archive {
+  background: #ddd;
+  font-family: Arial, Helvetica, sans-serif;
+  line-height: 1.25;
+  margin: 0;
+  max-width: none;
+  padding: 0 0 1rem;
+}
+
+body.archive header {
+  background: #fff;
+  border-bottom: 1px solid #b7cbd8;
+  margin: 0;
+  padding: 0.35rem 0.5rem;
+}
+
+body.archive header h1 {
+  display: inline-block;
+  font-size: 1.5rem;
+  margin: 0 1rem 0 0;
+}
+
+body.archive nav {
+  display: inline-flex;
+  gap: 0.5rem;
+}
+
+body.archive > h2,
+body.archive > h3,
+body.archive > h4,
+body.archive > p,
+body.archive > ul,
+body.archive > ol,
+body.archive > table,
+body.archive > pre,
+body.archive > form {
+  margin-left: 0.5rem;
+  margin-right: 0.5rem;
+}
+
+body.archive h2 {
+  font-size: 1.45rem;
+}
+
+body.archive h3 {
+  font-size: 1rem;
+  margin-top: 1.4rem;
+}
+
+body.archive h4 {
+  font-size: 1rem;
+  margin-bottom: 0.35rem;
+}
+
+.archive-nav {
+  font-size: 1rem;
+  margin-bottom: 0.75rem;
+  margin-top: 0.5rem;
+}
+
+.archive-nav-disabled {
+  color: #555;
+}
+
+.archive-meta {
+  max-width: 80rem;
+}
+
+.archive-form {
+  max-width: 72rem;
+}
+
+.archive-form input[type="text"],
+.archive-form textarea {
+  width: min(72rem, calc(100vw - 1rem));
+}
+
+.archive-form textarea {
+  min-height: 18rem;
+}
+
+.archive-search-form input[type="search"] {
+  box-sizing: border-box;
+  max-width: 100%;
+  width: 32rem;
+}
+
+.archive-message-list,
+.thread-overview {
+  margin-top: 0.4rem;
+  padding-left: 1.8rem;
+}
+
+.archive-message-list li,
+.thread-overview li {
+  margin: 0.1rem 0;
+}
+
+.thread-overview .current {
+  font-weight: bold;
+  list-style-type: none;
+}
+
+.archive-month-grid,
+.archive-calendar {
+  border-collapse: collapse;
+  table-layout: fixed;
+  width: auto;
+}
+
+.archive-month-grid th,
+.archive-month-grid td,
+.archive-calendar th,
+.archive-calendar td {
+  background: #ccc;
+  border: 2px solid #ddd;
+  padding: 0.25rem 0.45rem;
+  text-align: right;
+  min-width: 2.2rem;
+}
+
+.archive-month-grid th,
+.archive-calendar th {
+  background: transparent;
+  border-color: transparent;
+  text-align: center;
+}
+
+.archive-calendar .outside-month {
+  color: #777;
+}
+
+.message-headers,
+.message-body {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  font-size: 1rem;
+  line-height: 1.25;
+  max-width: none;
+  overflow-x: auto;
+  white-space: pre-wrap;
+}
+
+.message-headers {
+  margin-bottom: 1.3rem;
+}
+
+.message-body {
+  overflow-wrap: normal;
+}

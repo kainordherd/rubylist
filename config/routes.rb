@@ -8,7 +8,15 @@ Rails.application.routes.draw do
   delete "logout", to: "sessions#destroy"
 
   resources :groups, only: %i[index show] do
+    get "search", to: "search#index", as: :search
+    get "archives/:year", to: "archives#year", as: :archive_year
+    get "archives/:year/:month", to: "archives#month", as: :archive_month
+    get "post", to: "posts#new", as: :new_post
+    post "post", to: "posts#create", as: :post
+    get "messages/:message_id/reply", to: "replies#new", as: :new_message_reply
+    post "messages/:message_id/reply", to: "replies#create", as: :message_replies
     resource :membership, only: %i[create destroy]
+    resources :threads, only: :show
     resources :messages, only: :show do
       resources :attachments, only: :show
     end

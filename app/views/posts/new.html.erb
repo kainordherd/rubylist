@@ -1,0 +1,31 @@
+<% content_for :title, "Post to #{@group.name}" %>
+<% content_for :body_class, "archive" %>
+
+<h2>Post to <%= @group.name %> mailing list</h2>
+
+<p class="archive-nav">
+  <%= archive_nav_item("list", group_path(@group)) %>
+  <%= archive_nav_item("search", group_search_path(@group)) %>
+</p>
+
+<p class="archive-meta">Posting address: <%= mail_to @group.posting_address %></p>
+
+<% if @form_errors.present? %>
+  <div class="errors">
+    <ul>
+      <% @form_errors.each do |error| %>
+        <li><%= error %></li>
+      <% end %>
+    </ul>
+  </div>
+<% end %>
+
+<%= form_with url: group_post_path(@group), scope: :post, class: "archive-form" do |form| %>
+  <%= form.label :subject, "Subject" %>
+  <%= form.text_field :subject, value: @subject, required: true, maxlength: 255 %>
+
+  <%= form.label :body_text, "Message" %>
+  <%= form.text_area :body_text, value: @body_text, required: true %>
+
+  <%= form.submit "Post message" %>
+<% end %>

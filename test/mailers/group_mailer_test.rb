@@ -39,6 +39,11 @@ class GroupMailerTest < ActionMailer::TestCase
     assert_operator mail["List-Unsubscribe"].value.index("http"), :<, mail["List-Unsubscribe"].value.index("mailto:")
     assert_equal Rails.application.config.x.postmark_discussion_message_stream, mail["X-PM-Message-Stream"].value
     assert_equal delivery.id.to_s, mail["X-PM-Metadata-delivery-record-id"].value
+    assert_match(/\APlain text body/, mail.body.encoded)
+    assert_no_match(/\AFrom:/, mail.body.encoded)
+    assert_no_match(/\AGroup:/, mail.body.encoded)
+    assert_no_match(/\ASubject:/, mail.body.encoded)
+    assert_includes mail.body.encoded, "Archived message:"
   end
 
   test "membership invitations use notification sender and plain text" do

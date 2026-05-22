@@ -1,38 +1,50 @@
 <% content_for :title, @message.subject %>
+<% content_for :body_class, "archive" %>
 
-<p><%= link_to "Back to #{@group.name}", group_path(@group) %></p>
+<p class="archive-nav">
+  <%= archive_nav_item("prev", @previous_message && group_message_path(@group, @previous_message)) %>
+  <%= archive_nav_item("next", @next_message && group_message_path(@group, @next_message)) %>
+  <%= archive_nav_item("reply", group_new_message_reply_path(@group, @message)) %>
+  <%= archive_nav_item("thread", @thread && group_thread_path(@group, @thread)) %>
+  <%= archive_nav_item("month", group_archive_month_path(@group, @month_date.year, @month_date.month)) %>
+  <%= archive_nav_item("list", group_path(@group)) %>
+</p>
 
-<article>
-  <h2><%= @message.subject %></h2>
-  <dl>
-    <dt>From</dt>
-    <dd><%= @message.author_label %> &lt;<%= @message.from_email %>&gt;</dd>
-    <dt>Received</dt>
-    <dd><%= @message.received_at.to_fs(:long) %></dd>
-    <dt>Status</dt>
-    <dd><%= @message.status.humanize %></dd>
-  </dl>
+<pre class="message-headers"><%= archive_message_headers(@message) %></pre>
 
-  <pre class="email-body"><%= @message.body_text %></pre>
+<pre class="message-body"><%= @message.body_text %></pre>
 
-  <% if @message.email_attachments.accepted.any? %>
-    <h3>Attachments</h3>
-    <ul>
-      <% @message.email_attachments.accepted.each do |attachment| %>
-        <li>
-          <%= link_to attachment.filename, group_message_attachment_path(@group, @message, attachment) %>
-          (<%= attachment.content_type %>, <%= number_to_human_size(attachment.byte_size) %>)
-        </li>
-      <% end %>
-    </ul>
-  <% end %>
-</article>
+<% if @message.email_attachments.accepted.any? %>
+  <h3>Attachments</h3>
+  <ul class="archive-message-list">
+    <% @message.email_attachments.accepted.each do |attachment| %>
+      <li>
+        <%= link_to attachment.filename, group_message_attachment_path(@group, @message, attachment) %>
+        (<%= attachment.content_type %>, <%= number_to_human_size(attachment.byte_size) %>)
+      </li>
+    <% end %>
+  </ul>
+<% end %>
+
+<p class="archive-nav">
+  <%= archive_nav_item("prev", @previous_message && group_message_path(@group, @previous_message)) %>
+  <%= archive_nav_item("next", @next_message && group_message_path(@group, @next_message)) %>
+  <%= archive_nav_item("reply", group_new_message_reply_path(@group, @message)) %>
+  <%= archive_nav_item("thread", @thread && group_thread_path(@group, @thread)) %>
+  <%= archive_nav_item("month", group_archive_month_path(@group, @month_date.year, @month_date.month)) %>
+  <%= archive_nav_item("list", group_path(@group)) %>
+</p>
 
 <% if @thread_messages.many? %>
-  <h3>Thread</h3>
-  <ol>
+  <h3>Thread overview</h3>
+  <ul class="thread-overview">
     <% @thread_messages.each do |message| %>
-      <li><%= link_to message.subject, group_message_path(@group, message) %> by <%= message.author_label %></li>
+      <li class="<%= "current" if message.id == @message.id %>">
+        <%= message.id == @message.id ? ">" : " " %>
+        <%= archive_date_stamp(message) %>
+        <%= link_to_unless_current message.subject, group_message_path(@group, message) %>
+        (<%= format_mailbox(message.from_name.presence || message.author_label, message.from_email) %>)
+      </li>
     <% end %>
-  </ol>
+  </ul>
 <% end %>

@@ -1,0 +1,53 @@
+<% content_for :title, "#{@group.name} mailing list - #{@year}" %>
+<% content_for :body_class, "archive" %>
+
+<h2><%= @group.name %> mailing list - <%= @year %></h2>
+
+<p class="archive-nav">
+  <%= archive_nav_item("prev year", @previous_year && group_archive_year_path(@group, @previous_year)) %>
+  <%= archive_nav_item("next year", @next_year && group_archive_year_path(@group, @next_year)) %>
+  <%= archive_nav_item("search", group_search_path(@group)) %>
+  <%= archive_nav_item("post", group_new_post_path(@group)) %>
+  <%= archive_nav_item("list", group_path(@group)) %>
+</p>
+
+<table class="archive-month-grid">
+  <thead>
+    <tr>
+      <% (1..12).each do |month| %>
+        <th><%= archive_month_names[month] %></th>
+      <% end %>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <% (1..12).each do |month| %>
+        <% count = @archive_months[[@year, month]] || 0 %>
+        <td>
+          <% if count.positive? %>
+            <%= link_to count, group_archive_month_path(@group, @year, month) %>
+          <% end %>
+        </td>
+      <% end %>
+    </tr>
+  </tbody>
+</table>
+
+<h3>Messages by month</h3>
+<% if @messages_by_month.any? %>
+  <% @messages_by_month.keys.sort.each do |month| %>
+    <% messages = @messages_by_month[month] %>
+    <h4><%= Date::MONTHNAMES[month] %> (<%= pluralize(messages.size, "message") %>)</h4>
+    <ul class="archive-message-list">
+      <% messages.each do |message| %>
+        <li>
+          <%= archive_date_stamp(message) %>:
+          <%= link_to message.subject, group_message_path(@group, message) %>
+          (<%= format_mailbox(message.from_name.presence || message.author_label, message.from_email) %>)
+        </li>
+      <% end %>
+    </ul>
+  <% end %>
+<% else %>
+  <p>No messages were archived in this year.</p>
+<% end %>

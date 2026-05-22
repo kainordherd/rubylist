@@ -1,0 +1,32 @@
+<% content_for :title, "Reply to #{@parent_message.subject}" %>
+<% content_for :body_class, "archive" %>
+
+<h2>Reply to <%= @group.name %> mailing list</h2>
+
+<p class="archive-nav">
+  <%= archive_nav_item("message", group_message_path(@group, @parent_message)) %>
+  <%= archive_nav_item("thread", @parent_message.message_thread && group_thread_path(@group, @parent_message.message_thread)) %>
+  <%= archive_nav_item("list", group_path(@group)) %>
+</p>
+
+<pre class="message-headers"><%= archive_message_headers(@parent_message) %></pre>
+
+<% if @form_errors.present? %>
+  <div class="errors">
+    <ul>
+      <% @form_errors.each do |error| %>
+        <li><%= error %></li>
+      <% end %>
+    </ul>
+  </div>
+<% end %>
+
+<%= form_with url: group_message_replies_path(@group, @parent_message), scope: :reply, class: "archive-form" do |form| %>
+  <%= form.label :subject, "Subject" %>
+  <%= form.text_field :subject, value: @subject, required: true, maxlength: 255 %>
+
+  <%= form.label :body_text, "Message" %>
+  <%= form.text_area :body_text, value: @body_text, required: true %>
+
+  <%= form.submit "Post reply" %>
+<% end %>

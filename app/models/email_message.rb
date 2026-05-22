@@ -25,6 +25,7 @@ class EmailMessage < ApplicationRecord
   validates :from_email, format: { with: URI::MailTo::EMAIL_REGEXP }
 
   scope :recent_first, -> { order(received_at: :desc, id: :desc) }
+  scope :in_archive, -> { where(status: [ statuses[:archived], statuses[:distributed] ]) }
 
   def author_label
     from_name.presence || author&.name_for_display || from_email

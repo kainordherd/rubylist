@@ -1,0 +1,33 @@
+<% content_for :title, "Search #{@group.name}" %>
+<% content_for :body_class, "archive" %>
+
+<h2>Search <%= @group.name %> mailing list</h2>
+
+<p class="archive-nav">
+  <%= archive_nav_item("list", group_path(@group)) %>
+  <%= archive_nav_item("post", group_new_post_path(@group)) %>
+</p>
+
+<form class="archive-search-form" method="get" action="<%= group_search_path(@group) %>">
+  <label for="q">Search terms</label>
+  <input id="q" name="q" type="search" value="<%= @query %>" required>
+  <button type="submit">Search</button>
+</form>
+
+<% if @query.present? %>
+  <h3>Results</h3>
+  <% if @messages.any? %>
+    <ul class="archive-message-list">
+      <% @messages.each do |message| %>
+        <li>
+          <%= archive_date_stamp(message) %>
+          #<%= message.id %>:
+          <%= link_to message.subject, group_message_path(@group, message) %>
+          (<%= format_mailbox(message.from_name.presence || message.author_label, message.from_email) %>)
+        </li>
+      <% end %>
+    </ul>
+  <% else %>
+    <p>No archived messages matched this search.</p>
+  <% end %>
+<% end %>

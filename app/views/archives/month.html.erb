@@ -1,0 +1,56 @@
+<% content_for :title, "#{@group.name} mailing list - #{archive_month_title(@month_date)}" %>
+<% content_for :body_class, "archive" %>
+
+<h2><%= @group.name %> mailing list - <%= archive_month_title(@month_date) %></h2>
+
+<p class="archive-nav">
+  <%= archive_nav_item("prev month", @previous_month && group_archive_month_path(@group, @previous_month.year, @previous_month.month)) %>
+  <%= archive_nav_item("next month", @next_month && group_archive_month_path(@group, @next_month.year, @next_month.month)) %>
+  <%= archive_nav_item("year", group_archive_year_path(@group, @month_date.year)) %>
+  <%= archive_nav_item("search", group_search_path(@group)) %>
+  <%= archive_nav_item("post", group_new_post_path(@group)) %>
+  <%= archive_nav_item("list", group_path(@group)) %>
+</p>
+
+<table class="archive-calendar">
+  <thead>
+    <tr>
+      <% archive_weekday_names.each do |day_name| %>
+        <th><%= day_name %></th>
+      <% end %>
+    </tr>
+  </thead>
+  <tbody>
+    <% @calendar_weeks.each do |week| %>
+      <tr>
+        <% week.each do |date| %>
+          <% messages = @messages_by_day[date] || [] %>
+          <td class="<%= "outside-month" unless date.month == @month_date.month %>">
+            <%= date.day %>
+            <% if messages.any? %>
+              <%= link_to messages.size, "#day-#{date.day}" %>
+            <% end %>
+          </td>
+        <% end %>
+      </tr>
+    <% end %>
+  </tbody>
+</table>
+
+<h3>Messages by day</h3>
+<% if @messages_by_day.any? %>
+  <% @messages_by_day.keys.sort.each do |date| %>
+    <% messages = @messages_by_day[date] %>
+    <h4 id="day-<%= date.day %>"><%= date.strftime("%B %-d") %> (<%= pluralize(messages.size, "message") %>)</h4>
+    <ul class="archive-message-list">
+      <% messages.each do |message| %>
+        <li>
+          <%= link_to message.subject, group_message_path(@group, message) %>
+          (<%= format_mailbox(message.from_name.presence || message.author_label, message.from_email) %>)
+        </li>
+      <% end %>
+    </ul>
+  <% end %>
+<% else %>
+  <p>No messages were archived in this month.</p>
+<% end %>

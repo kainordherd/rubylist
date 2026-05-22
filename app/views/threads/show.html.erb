@@ -1,0 +1,29 @@
+<% content_for :title, "#{@thread.subject} - #{@group.name}" %>
+<% content_for :body_class, "archive" %>
+
+<h2><%= @thread.subject %></h2>
+
+<p class="archive-nav">
+  <%= archive_nav_item("first", group_message_path(@group, @first_message)) %>
+  <%= archive_nav_item("last", group_message_path(@group, @last_message)) %>
+  <%= archive_nav_item("month", group_archive_month_path(@group, @month_date.year, @month_date.month)) %>
+  <%= archive_nav_item("search", group_search_path(@group)) %>
+  <%= archive_nav_item("post", group_new_post_path(@group)) %>
+  <%= archive_nav_item("list", group_path(@group)) %>
+</p>
+
+<p class="archive-meta">
+  <%= pluralize(@messages.size, "message") %>,
+  <%= @first_message.received_at.rfc2822 %> to <%= @last_message.received_at.rfc2822 %>
+</p>
+
+<h3>Thread</h3>
+<ol class="thread-overview">
+  <% @messages.each do |message| %>
+    <li>
+      <%= archive_date_stamp(message) %>
+      <%= link_to message.subject, group_message_path(@group, message) %>
+      (<%= format_mailbox(message.from_name.presence || message.author_label, message.from_email) %>)
+    </li>
+  <% end %>
+</ol>

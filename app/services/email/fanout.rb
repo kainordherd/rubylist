@@ -6,6 +6,8 @@ module Email
 
     def call
       message.discussion_group.active_memberships.find_each do |membership|
+        next if sender_recipient?(membership)
+
         delivery = DeliveryRecord.find_or_create_by!(
           email_message: message,
           discussion_group: message.discussion_group,
@@ -30,6 +32,11 @@ module Email
     private
 
     attr_reader :message
+
+    def sender_recipient?(membership)
+      membership.user_id == message.author_id ||
+        membership.user.email.to_s.casecmp?(message.from_email.to_s)
+    end
 
     def idempotency_key(membership)
       Digest::SHA256.hexdigest([ message.id, membership.id, membership.user.email ].join(":"))

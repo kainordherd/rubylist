@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_05_22_100000) do
+ActiveRecord::Schema[8.0].define(version: 2026_05_22_123000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -157,6 +157,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_05_22_100000) do
     t.jsonb "metadata", default: {}, null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.index "to_tsvector('simple'::regconfig, (((((((COALESCE(subject, ''::character varying))::text || ' '::text) || (COALESCE(from_name, ''::character varying))::text) || ' '::text) || COALESCE((from_email)::text, ''::text)) || ' '::text) || COALESCE(body_text, ''::text)))", name: "index_email_messages_on_archive_search", where: "(status = ANY (ARRAY[0, 4]))", using: :gin
     t.index ["author_id"], name: "index_email_messages_on_author_id"
     t.index ["body_digest"], name: "index_email_messages_on_body_digest"
     t.index ["discussion_group_id", "received_at"], name: "index_email_messages_on_discussion_group_id_and_received_at"

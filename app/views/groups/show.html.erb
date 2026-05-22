@@ -1,44 +1,82 @@
-<% content_for :title, @group.name %>
+<% content_for :title, "#{@group.name} mailing list" %>
+<% content_for :body_class, "archive" %>
 
-<h2><%= @group.name %></h2>
-<p><%= @group.description %></p>
-<dl>
-  <dt>Posting address</dt>
-  <dd><%= mail_to @group.posting_address %></dd>
-  <dt>Posting policy</dt>
-  <dd><%= @group.posting_policy.humanize %></dd>
-  <dt>Moderation policy</dt>
-  <dd><%= @group.moderation_policy.humanize %></dd>
-</dl>
+<h2><%= @group.name %> mailing list</h2>
 
-<% if @membership&.active? %>
-  <p>You are a member.</p>
-  <%= button_to "Leave group", group_membership_path(@group), method: :delete %>
-<% elsif @group.joinable_by?(current_user) %>
-  <%= button_to "Join group", group_membership_path(@group), method: :post %>
-<% else %>
-  <p>You are not authorized to join this group.</p>
-<% end %>
+<p class="archive-nav">
+  <%= archive_nav_item("latest", @recent_messages.first && group_message_path(@group, @recent_messages.first)) %>
+  <%= archive_nav_item("archives", "#archives") %>
+  <%= archive_nav_item("search", group_search_path(@group)) %>
+  <%= archive_nav_item("post", group_new_post_path(@group)) %>
+  <%= archive_nav_item("groups", groups_path) %>
+</p>
 
-<h3>Archive</h3>
-<% if @threads.any? %>
-  <ul>
-    <% @threads.each do |thread| %>
+<p class="archive-meta">
+  <%= mail_to @group.posting_address %>
+  <% if @group.description.present? %>
+    - <%= @group.description %>
+  <% end %>
+</p>
+
+<h3>Recent messages</h3>
+<% if @recent_messages.any? %>
+  <ul class="archive-message-list">
+    <% @recent_messages.each do |message| %>
       <li>
-        <strong><%= thread.subject %></strong>
-        <span class="muted"><%= pluralize(thread.messages_count, "message") %>, last <%= thread.last_message_at&.to_fs(:long) %></span>
-        <ul>
-          <% thread.email_messages.order(:received_at).each do |message| %>
-            <li>
-              <%= link_to message.subject, group_message_path(@group, message) %>
-              by <%= message.author_label %>
-              <span class="muted"><%= message.received_at.to_fs(:long) %></span>
-            </li>
-          <% end %>
-        </ul>
+        <%= archive_date_stamp(message) %>
+        #<%= message.id %>:
+        <%= link_to message.subject, group_message_path(@group, message) %>
+        (<%= format_mailbox(message.from_name.presence || message.author_label, message.from_email) %>)
       </li>
     <% end %>
   </ul>
 <% else %>
   <p>No archived messages yet.</p>
 <% end %>
+
+<h3 id="archives">Archives</h3>
+<% if @archive_years.any? %>
+  <table class="archive-month-grid">
+    <thead>
+      <tr>
+        <th></th>
+        <% (1..12).each do |month| %>
+          <th><%= archive_month_names[month] %></th>
+        <% end %>
+      </tr>
+    </thead>
+    <tbody>
+      <% @archive_years.each do |year| %>
+        <tr>
+          <th><%= link_to year, group_archive_year_path(@group, year) %></th>
+          <% (1..12).each do |month| %>
+            <% count = @archive_month_counts[[year, month]] || 0 %>
+            <td>
+              <% if count.positive? %>
+                <%= link_to count, group_archive_month_path(@group, year, month) %>
+              <% end %>
+            </td>
+          <% end %>
+        </tr>
+      <% end %>
+    </tbody>
+  </table>
+<% else %>
+  <p>No archive periods are available.</p>
+<% end %>
+
+<h3>Subscription</h3>
+<% if @membership&.active? %>
+  <p>Your subscription: subscribed.</p>
+  <%= button_to "Leave group", group_membership_path(@group), method: :delete %>
+<% elsif @group.joinable_by?(current_user) %>
+  <p>Your subscription: not subscribed.</p>
+  <%= button_to "Join group", group_membership_path(@group), method: :post %>
+<% else %>
+  <p>Your subscription: not available for this account.</p>
+<% end %>
+
+<p class="archive-meta">
+  Posting: <%= @group.posting_policy.humanize.downcase %>.
+  Moderation: <%= @group.moderation_policy.humanize.downcase %>.
+</p>

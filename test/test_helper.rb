@@ -35,6 +35,25 @@ module ActiveSupport
       )
     end
 
+    def create_archive_message(group:, thread: nil, subject:, from_name: "Sender", from_email: "sender@example.com", received_at: Time.current, in_reply_to: nil, body_text: nil)
+      message = group.email_messages.create!(
+        message_thread: thread,
+        subject:,
+        from_name:,
+        from_email:,
+        to_addresses: [ group.posting_address ],
+        message_id: "<#{SecureRandom.uuid}@example.com>",
+        in_reply_to:,
+        body_text: body_text.presence || "Archive body for #{subject}",
+        body_digest: ::Digest::SHA256.hexdigest(body_text.presence || "Archive body for #{subject}"),
+        status: :distributed,
+        received_at:,
+        archived_at: received_at
+      )
+      thread&.touch_from_message!(message)
+      message
+    end
+
     def sign_in_as(user)
       raw_token = "test-login-#{SecureRandom.hex(16)}"
       user.auth_challenges.create!(

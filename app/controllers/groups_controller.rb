@@ -13,7 +13,9 @@ class GroupsController < ApplicationController
 
   def show
     @membership = @group.memberships.find_by(user: current_user)
-    @threads = @group.message_threads.order(last_message_at: :desc).includes(:email_messages)
+    @recent_messages = archive_messages.recent_first.limit(100).includes(:message_thread)
+    @archive_month_counts = archive_month_counts
+    @archive_years = @archive_month_counts.keys.map(&:first).uniq.sort.reverse
   end
 
   private
@@ -26,5 +28,19 @@ class GroupsController < ApplicationController
     return if @group.visible_to?(current_user)
 
     redirect_to groups_path, alert: "You are not authorized to view that group."
+  end
+
+  def archive_messages
+    @archive_messages ||= @group.email_messages.in_archive
+  end
+
+  def archive_month_counts
+    archive_messages
+      .reorder(nil)
+      .group(
+        Arel.sql("EXTRACT(YEAR FROM received_at)::integer"),
+        Arel.sql("EXTRACT(MONTH FROM received_at)::integer")
+      )
+      .count
   end
 end
