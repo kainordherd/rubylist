@@ -1,6 +1,35 @@
 require "test_helper"
 
 class DiscussionGroupTest < ActiveSupport::TestCase
+  test "posting address and list id are derived from slug and inbound domain" do
+    group = create_group(name: "Platform Team", posting_address: "ignored@example.com")
+
+    assert_equal "platform-team@#{Rails.application.config.x.inbound_mail_domain}", group.posting_address
+    assert_equal "platform-team.#{Rails.application.config.x.inbound_mail_domain}", group.list_id
+    assert_equal "platform-team+unsubscribe-token@#{Rails.application.config.x.inbound_mail_domain}", group.command_address("unsubscribe", "token")
+  end
+
+  test "posting address and list id are not regenerated on ordinary updates" do
+    group = create_group(name: "Stable Address")
+    original_address = group.posting_address
+    original_list_id = group.list_id
+
+    group.update!(description: "Updated description")
+
+    assert_equal original_address, group.reload.posting_address
+    assert_equal original_list_id, group.list_id
+  end
+
+  test "slug cannot be changed after creation" do
+    group = create_group(name: "Immutable Address")
+
+    group.slug = "changed-address"
+
+    assert_not group.valid?
+    assert_includes group.errors[:slug], "cannot be changed after creation"
+    assert_equal "immutable-address@#{Rails.application.config.x.inbound_mail_domain}", group.posting_address
+  end
+
   test "ensure_owner_membership creates an active owner membership" do
     admin = create_user(email: "owner@example.com", role: :admin)
     group = create_group(name: "Owners", posting_address: "owners@example.com")

@@ -52,13 +52,7 @@ Rails.application.routes.draw do
   end
 
   namespace :webhooks do
-    namespace :postmark do
-      post :inbound
-      post :bounce
-      post :complaint
-      post :suppression
-      post :delivery
-    end
+    post :postmark, to: "postmark#create"
   end
 
   # Reveal health status on /up that returns 200 if the app boots with no exceptions, otherwise 500.

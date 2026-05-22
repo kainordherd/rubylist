@@ -4,34 +4,10 @@ module Webhooks
 
     before_action :verify_postmark!
 
-    def inbound
-      event = record_event("inbound")
+    def create
+      event = record_event
       Email::WebhookEventEnqueuer.new(event).call if event.queued?
-      head :accepted
-    end
-
-    def bounce
-      event = record_event("bounce")
-      Email::WebhookEventEnqueuer.new(event).call if event.queued?
-      head :accepted
-    end
-
-    def complaint
-      event = record_event("complaint")
-      Email::WebhookEventEnqueuer.new(event).call if event.queued?
-      head :accepted
-    end
-
-    def suppression
-      event = record_event("suppression")
-      Email::WebhookEventEnqueuer.new(event).call if event.queued?
-      head :accepted
-    end
-
-    def delivery
-      event = record_event("delivery")
-      Email::WebhookEventEnqueuer.new(event).call if event.queued?
-      head :accepted
+      head :ok
     end
 
     private
@@ -42,16 +18,33 @@ module Webhooks
       head :unauthorized
     end
 
-    def record_event(event_type)
+    def record_event
       Email::WebhookRecorder.new(
         provider: "postmark",
-        event_type:,
-        payload: JSON.parse(request.raw_post),
-        headers: request.headers.env.select { |key, _| key.start_with?("HTTP_") }
+        raw_payload: request.raw_post,
+        request_metadata:
       ).call
-    rescue JSON::ParserError
-      OperationLog.record!(component: "postmark_webhook", severity: :warning, message: "invalid JSON webhook body")
-      raise ActionController::BadRequest
+    end
+
+    def request_metadata
+      {
+        "request_id" => request.request_id,
+        "remote_ip" => request.remote_ip,
+        "user_agent" => request.user_agent,
+        "content_type" => request.content_type,
+        "method" => request.method,
+        "path" => request.path,
+        "headers" => selected_headers
+      }.compact
+    end
+
+    def selected_headers
+      request.headers.env.each_with_object({}) do |(key, value), headers|
+        next unless key.start_with?("HTTP_")
+        next if key.match?(/AUTHORIZATION|COOKIE/i)
+
+        headers[key] = value.to_s
+      end
     end
   end
 end

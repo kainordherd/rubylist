@@ -11,7 +11,6 @@ class AdminGroupsTest < ActionDispatch::IntegrationTest
           discussion_group: {
             name: "Operations",
             slug: "operations",
-            posting_address: "operations@example.com",
             description: "Operational discussion",
             status: "active",
             visibility: "listed",
@@ -35,6 +34,7 @@ class AdminGroupsTest < ActionDispatch::IntegrationTest
     assert_predicate membership, :active?
     assert membership.delivery_enabled?
     assert_equal admin, group.created_by
+    assert_equal "operations@#{Rails.application.config.x.inbound_mail_domain}", group.posting_address
     assert AuditLog.where(action: "discussion_group.create", auditable: group).exists?
     assert AuditLog.where(action: "membership.owner_created", auditable: membership).exists?
   end

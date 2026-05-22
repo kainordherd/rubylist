@@ -47,6 +47,60 @@ class Email::BounceHandlerTest < ActiveSupport::TestCase
     assert_equal "postmark-id", delivery.postmark_message_id
     assert delivery.membership.reload.undeliverable?
     assert Suppression.active.exists?(email: delivery.recipient_email)
+    assert_equal delivery.id, event.reload.related_records["delivery_record_id"]
+    assert_equal "bounce_applied", event.metadata["business_status"]
+  end
+
+  test "spam complaint pauses membership and records suppression" do
+    delivery = create_delivery_record
+    event = WebhookEvent.create!(
+      provider: "postmark",
+      event_type: "complaint",
+      event_key: "correlated-complaint",
+      payload_digest: "complaint-1",
+      received_at: Time.current,
+      payload: {
+        "ID" => "complaint-id",
+        "Email" => delivery.recipient_email,
+        "MessageID" => "postmark-complaint-id",
+        "Type" => "SpamComplaint",
+        "Metadata" => { "delivery-record-id" => delivery.id.to_s }
+      }
+    )
+
+    Email::BounceHandler.new(event, kind: "complaint").call
+
+    assert_predicate delivery.reload, :complained?
+    assert_predicate delivery.membership.reload, :paused?
+    suppression = Suppression.active.find_by!(email: delivery.recipient_email)
+    assert_predicate suppression, :spam_complaint?
+    assert_equal "complaint_applied", event.reload.metadata["business_status"]
+  end
+
+  test "suppression marks membership undeliverable" do
+    delivery = create_delivery_record
+    event = WebhookEvent.create!(
+      provider: "postmark",
+      event_type: "suppression",
+      event_key: "correlated-suppression",
+      payload_digest: "suppression-1",
+      received_at: Time.current,
+      payload: {
+        "ID" => "suppression-id",
+        "Email" => delivery.recipient_email,
+        "MessageID" => "postmark-suppression-id",
+        "Type" => "ManualSuppression",
+        "Metadata" => { "delivery-record-id" => delivery.id.to_s }
+      }
+    )
+
+    Email::BounceHandler.new(event, kind: "suppression").call
+
+    assert_predicate delivery.reload, :suppressed?
+    assert_predicate delivery.membership.reload, :undeliverable?
+    suppression = Suppression.active.find_by!(email: delivery.recipient_email)
+    assert_predicate suppression, :postmark_suppression?
+    assert_equal "suppression_applied", event.reload.metadata["business_status"]
   end
 
   private

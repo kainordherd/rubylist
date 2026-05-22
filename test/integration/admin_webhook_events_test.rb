@@ -22,7 +22,7 @@ class AdminWebhookEventsTest < ActionDispatch::IntegrationTest
     assert_includes response.body, event.event_key
     assert_includes response.body, "processing failed"
 
-    assert_difference -> { Email::ProcessInboundWebhookJob.jobs.size }, 1 do
+    assert_difference -> { Email::ProcessPostmarkWebhookJob.jobs.size }, 1 do
       assert_difference -> { AuditLog.where(action: "webhook_event.replay").count }, 1 do
         patch replay_admin_webhook_event_path(event)
       end

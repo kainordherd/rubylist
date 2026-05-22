@@ -9,6 +9,7 @@ module Email
       webhook_event.process! do
         delivery = find_delivery
         unless delivery
+          webhook_event.merge_metadata!("business_status" => "unmatched_delivery_event")
           OperationLog.record!(
             component: "postmark_webhook",
             severity: :warning,
@@ -18,6 +19,12 @@ module Email
           next
         end
 
+        webhook_event.merge_related_records!(
+          "delivery_record_id" => delivery.id,
+          "discussion_group_id" => delivery.discussion_group_id,
+          "membership_id" => delivery.membership_id,
+          "user_id" => delivery.user_id
+        )
         apply_delivery_state(delivery)
       end
     end
@@ -46,6 +53,16 @@ module Email
     end
 
     def apply_delivery_state(delivery)
+      if duplicate_provider_event?(delivery)
+        webhook_event.merge_metadata!("business_status" => "duplicate_delivery_event")
+        OperationLog.record!(
+          component: "postmark_webhook",
+          message: "duplicate delivery event skipped",
+          metadata: { delivery_record_id: delivery.id, kind: }
+        )
+        return
+      end
+
       delivery.postmark_message_id = postmark_message_id if postmark_message_id.present?
       case kind
       when "bounce"
@@ -79,6 +96,7 @@ module Email
         message: "delivery event applied",
         metadata: { delivery_record_id: delivery.id, kind:, recipient_email: delivery.recipient_email }
       )
+      webhook_event.merge_metadata!("business_status" => "#{kind}_applied")
     end
 
     def upsert_suppression(reason)
@@ -89,6 +107,12 @@ module Email
       suppression.occurred_at = event_time
       suppression.details = payload
       suppression.save!
+      webhook_event.merge_related_records!("suppression_id" => suppression.id)
+    end
+
+    def duplicate_provider_event?(delivery)
+      provider_id = payload["ID"].to_s
+      provider_id.present? && delivery.metadata.dig(kind, "ID").to_s == provider_id
     end
 
     def hard_bounce?

@@ -72,7 +72,6 @@ module Admin
       permitted = params.require(:discussion_group).permit(
         :name,
         :slug,
-        :posting_address,
         :description,
         :status,
         :visibility,

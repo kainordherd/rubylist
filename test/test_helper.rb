@@ -22,12 +22,14 @@ module ActiveSupport
       User.create!(email:, role:, status: :active)
     end
 
-    def create_group(name: "Engineering", posting_address: "engineering@example.com")
+    def create_group(name: "Engineering", posting_address: nil)
+      slug = name.parameterize
+      posting_address ||= "#{slug}@#{Rails.application.config.x.inbound_mail_domain}"
       DiscussionGroup.create!(
         name:,
-        slug: name.parameterize,
+        slug:,
         posting_address:,
-        list_id: "#{name.parameterize}.example.com",
+        list_id: "#{slug}.#{Rails.application.config.x.inbound_mail_domain}",
         created_by: create_user(email: "admin-#{SecureRandom.hex(4)}@example.com", role: :admin),
         allowed_attachment_types: Email::AttachmentStore::DEFAULT_ALLOWED_TYPES
       )

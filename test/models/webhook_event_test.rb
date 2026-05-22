@@ -9,6 +9,7 @@ class WebhookEventTest < ActiveSupport::TestCase
 
     assert yielded
     assert_predicate event.reload, :processed?
+    assert_equal 1, event.processing_attempts
     assert_not_nil event.processed_at
     assert_nil event.last_error
   end
@@ -42,6 +43,7 @@ class WebhookEventTest < ActiveSupport::TestCase
 
     assert yielded
     assert_predicate event.reload, :processed?
+    assert_equal 1, event.processing_attempts
   end
 
   private

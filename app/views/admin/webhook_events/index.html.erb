@@ -21,6 +21,8 @@
       <th>Type</th>
       <th>Key</th>
       <th>Status</th>
+      <th>Attempts</th>
+      <th>Business</th>
       <th>Error</th>
       <th>Action</th>
     </tr>
@@ -35,6 +37,8 @@
         <td><%= event.event_type %></td>
         <td><%= event.event_key %></td>
         <td><%= event.status.humanize %></td>
+        <td><%= event.processing_attempts %></td>
+        <td><%= event.metadata["business_status"].presence || event.metadata["detected_event_type"].presence || "-" %></td>
         <td><%= event.last_error.presence || "-" %></td>
         <td><%= button_to "Replay", replay_admin_webhook_event_path(event), method: :patch %></td>
       </tr>

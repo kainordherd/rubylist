@@ -14,6 +14,7 @@ class DiscussionGroup < ApplicationRecord
   has_many :delivery_records, dependent: :destroy
 
   before_validation :normalize_slug
+  before_validation :set_posting_address
   before_validation :set_list_id
   before_validation :set_default_subject_prefix
 
@@ -23,6 +24,8 @@ class DiscussionGroup < ApplicationRecord
     format: { with: URI::MailTo::EMAIL_REGEXP }
   validates :list_id, uniqueness: true
   validates :max_attachment_bytes, numericality: { greater_than_or_equal_to: 0, less_than_or_equal_to: 50.megabytes }
+  validate :posting_address_matches_inbound_domain
+  validate :slug_is_immutable, on: :update
 
   def to_param
     slug
@@ -63,6 +66,15 @@ class DiscussionGroup < ApplicationRecord
     membership
   end
 
+  def command_address(command, token = nil)
+    tag = [ command, token ].compact_blank.join("-")
+    "#{slug}+#{tag}@#{inbound_domain}"
+  end
+
+  def inbound_domain
+    Rails.application.config.x.inbound_mail_domain
+  end
+
   private
 
   def normalize_slug
@@ -70,12 +82,27 @@ class DiscussionGroup < ApplicationRecord
     self.slug = slug.to_s.parameterize
   end
 
+  def set_posting_address
+    self.posting_address = "#{slug}@#{inbound_domain}" if slug.present? && (new_record? || posting_address.blank?)
+  end
+
   def set_list_id
-    domain = posting_address.to_s.split("@").last.presence || Rails.application.config.x.mail_domain
-    self.list_id = "#{slug}.#{domain}" if slug.present? && list_id.blank?
+    self.list_id = "#{slug}.#{inbound_domain}" if slug.present? && (new_record? || list_id.blank?)
   end
 
   def set_default_subject_prefix
     self.subject_prefix = name if subject_prefix.blank? && name.present?
+  end
+
+  def posting_address_matches_inbound_domain
+    return unless new_record? || will_save_change_to_posting_address?
+    return if slug.blank? || posting_address.blank?
+
+    expected = "#{slug}@#{inbound_domain}".downcase
+    errors.add(:posting_address, "must be #{expected}") unless posting_address.to_s.downcase == expected
+  end
+
+  def slug_is_immutable
+    errors.add(:slug, "cannot be changed after creation") if will_save_change_to_slug?
   end
 end

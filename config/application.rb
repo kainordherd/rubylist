@@ -36,9 +36,15 @@ module Rubylist
     # config.time_zone = "Central Time (US & Canada)"
     # config.eager_load_paths << Rails.root.join("extras")
     config.active_job.queue_adapter = :sidekiq
+    mail_domain = ENV.fetch("MAIL_DOMAIN", "localhost")
     config.x.app_url = ENV.fetch("APP_URL", "http://localhost:3000")
-    config.x.mail_domain = ENV.fetch("MAIL_DOMAIN", "localhost")
-    config.x.mail_from = ENV.fetch("MAIL_FROM", "Rubylist <rubylist@localhost>")
+    config.x.mail_domain = mail_domain
+    config.x.inbound_mail_domain = ENV.fetch("INBOUND_MAIL_DOMAIN", mail_domain)
+    config.x.system_mail_from = ENV.fetch("SYSTEM_MAIL_FROM", "Rubylist <system@#{mail_domain}>")
+    config.x.login_mail_from = ENV.fetch("LOGIN_MAIL_FROM", "Rubylist Login <login@#{mail_domain}>")
+    config.x.notifications_mail_from = ENV.fetch("NOTIFICATIONS_MAIL_FROM", "Rubylist Notifications <notifications@#{mail_domain}>")
     config.x.postmark_message_stream = ENV.fetch("POSTMARK_MESSAGE_STREAM", "outbound")
+    config.x.postmark_system_message_stream = ENV.fetch("POSTMARK_SYSTEM_MESSAGE_STREAM", config.x.postmark_message_stream)
+    config.x.postmark_discussion_message_stream = ENV.fetch("POSTMARK_DISCUSSION_MESSAGE_STREAM", config.x.postmark_message_stream)
   end
 end

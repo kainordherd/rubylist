@@ -20,7 +20,7 @@ class WebhookEvent < ApplicationRecord
       if processed? || processing_recently_started?
         false
       else
-        update!(status: :processing)
+        update!(status: :processing, processing_attempts: processing_attempts + 1)
         true
       end
     end
@@ -39,6 +39,14 @@ class WebhookEvent < ApplicationRecord
 
   def requeue!
     update!(status: :queued, processed_at: nil, last_error: nil)
+  end
+
+  def merge_metadata!(values)
+    update!(metadata: metadata.deep_merge(values.deep_stringify_keys))
+  end
+
+  def merge_related_records!(values)
+    update!(related_records: related_records.deep_merge(values.deep_stringify_keys))
   end
 
   private

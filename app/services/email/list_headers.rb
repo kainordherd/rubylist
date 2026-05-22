@@ -10,12 +10,13 @@ module Email
       group = message.discussion_group
       archive_url = Rails.application.routes.url_helpers.group_message_url(group, message, **url_options)
       unsubscribe_url = Rails.application.routes.url_helpers.unsubscribe_url(unsubscribe_token, **url_options)
+      unsubscribe_mailto = group.command_address("unsubscribe", unsubscribe_token)
 
       {
         "List-Id" => "#{group.name} <#{group.list_id}>",
         "List-Post" => "<mailto:#{group.posting_address}>",
         "List-Archive" => "<#{archive_url}>",
-        "List-Unsubscribe" => "<#{unsubscribe_url}>, <mailto:#{group.posting_address}?subject=#{ERB::Util.url_encode("unsubscribe")}>",
+        "List-Unsubscribe" => "<#{unsubscribe_url}>, <mailto:#{unsubscribe_mailto}>",
         "List-Unsubscribe-Post" => "List-Unsubscribe=One-Click",
         "X-Rubylist-Delivery-ID" => delivery_record.id.to_s
       }

@@ -4,6 +4,11 @@ class AuthMailer < ApplicationMailer
     @secret = secret
     @magic_link = magic_login_url(secret) if challenge.magic_link?
 
-    mail(to: challenge.email, subject: "Your Rubylist login #{challenge.magic_link? ? "link" : "code"}")
+    headers["X-PM-Message-Stream"] = Rails.application.config.x.postmark_system_message_stream
+    mail(
+      to: challenge.email,
+      from: Rails.application.config.x.login_mail_from,
+      subject: "Your Rubylist login #{challenge.magic_link? ? "link" : "code"}"
+    )
   end
 end

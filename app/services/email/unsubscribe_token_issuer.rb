@@ -8,7 +8,7 @@ module Email
 
     def call
       expire_prior_delivery_tokens!
-      raw = Auth::Secrets.token
+      raw = SecureRandom.hex(32)
       token = membership.unsubscribe_tokens.create!(
         delivery_record:,
         purpose:,

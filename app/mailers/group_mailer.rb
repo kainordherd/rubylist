@@ -14,7 +14,7 @@ class GroupMailer < ApplicationMailer
     headers["Message-ID"] = @message.reply_message_id
     headers["In-Reply-To"] = @message.in_reply_to if @message.in_reply_to.present?
     headers["References"] = @message.references_header.join(" ") if @message.references_header.any?
-    headers["X-PM-Message-Stream"] = Rails.application.config.x.postmark_message_stream
+    headers["X-PM-Message-Stream"] = Rails.application.config.x.postmark_discussion_message_stream
     headers["X-PM-Metadata-delivery-record-id"] = @delivery_record.id.to_s
 
     mail(
@@ -29,8 +29,10 @@ class GroupMailer < ApplicationMailer
     @membership = membership
     @group = membership.discussion_group
 
+    headers["X-PM-Message-Stream"] = Rails.application.config.x.postmark_system_message_stream
     mail(
       to: membership.user.email,
+      from: Rails.application.config.x.notifications_mail_from,
       reply_to: @group.posting_address,
       subject: "Invitation to #{@group.name}"
     )
@@ -39,11 +41,7 @@ class GroupMailer < ApplicationMailer
   private
 
   def list_from_address
-    configured = Mail::Address.new(Rails.application.config.x.mail_from)
-    address = configured.address
-    email_address_with_name(address, header_text("#{@message.author_label} via #{@group.name}"))
-  rescue Mail::Field::ParseError
-    Rails.application.config.x.mail_from
+    email_address_with_name(@group.posting_address, header_text("#{@message.author_label} via #{@group.name}"))
   end
 
   def formatted_subject(subject)

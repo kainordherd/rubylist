@@ -14,9 +14,11 @@ Use environment variables or Rails credentials. Required variables are listed in
 
 - `APP_URL`: canonical HTTPS origin used for archive and unsubscribe links.
 - `MAIL_DOMAIN`: list domain, for example `lists.example.com`.
-- `MAIL_FROM`: authenticated sender owned by the app, not the original author.
 - `POSTMARK_SERVER_TOKEN`: Postmark server token for outbound mail.
-- `POSTMARK_MESSAGE_STREAM`: Postmark outbound stream.
+- `INBOUND_MAIL_DOMAIN`: dedicated inbound subdomain, for example `lists.example.com`.
+- `POSTMARK_MESSAGE_STREAM`: fallback Postmark outbound stream.
+- `POSTMARK_SYSTEM_MESSAGE_STREAM`: stream for login, invitation, notification, moderation, and rejection notices.
+- `POSTMARK_DISCUSSION_MESSAGE_STREAM`: stream for discussion-list distribution mail.
 - `POSTMARK_WEBHOOK_TOKEN`: bearer secret for Postmark webhooks. Alternatively set `POSTMARK_WEBHOOK_USERNAME` and `POSTMARK_WEBHOOK_PASSWORD` and configure Basic Auth in Postmark.
 - `DATABASE_URL` or the production database fields in `config/database.yml`.
 - `REDIS_URL`: Redis used by Sidekiq.
@@ -40,22 +42,28 @@ Configure and verify the sending domain in Postmark:
 
 - SPF for the sending domain.
 - DKIM for the sending domain.
-- Return-Path / bounce domain where available.
+- A Postmark-managed Return-Path / bounce domain such as `pm-bounces.lists.example.com`.
 - DMARC policy aligned with the app-owned sender domain.
 
-Inbound webhook endpoints:
+Configure one Postmark Inbound domain for the dedicated inbound subdomain, for example `lists.example.com`. Every discussion-group address under that domain routes through the same Postmark Inbound setup and the same Rails endpoint. Creating a discussion group is application-only: admins create the group in Rails, Rails stores the slug-derived address such as `engineering@lists.example.com`, and no per-list Postmark configuration is required.
 
-- `POST /webhooks/postmark/inbound`
-- `POST /webhooks/postmark/bounce`
-- `POST /webhooks/postmark/complaint`
-- `POST /webhooks/postmark/suppression`
-- `POST /webhooks/postmark/delivery`
+Use one external Postmark webhook endpoint for inbound, delivery, bounce, spam complaint, suppression, and future Postmark events:
 
-Use HTTPS. Add either an `Authorization: Bearer POSTMARK_WEBHOOK_TOKEN` header through a proxy rule or configure Basic Auth in each Postmark webhook URL. Webhook requests are recorded in `webhook_events` before processing, so failed events can be replayed with the stored payload.
+- `POST /webhooks/postmark`
+
+Use HTTPS. Add either an `Authorization: Bearer POSTMARK_WEBHOOK_TOKEN` header through a proxy rule or configure Basic Auth in the Postmark webhook URL. Webhook requests are recorded in `webhook_events` before processing, so failed events can be replayed with the stored raw payload and parsed payload.
 
 ## Inbound Processing Contract
 
-Inbound webhooks are persisted before asynchronous processing. Inbound processing resolves the discussion group from `To` and `Cc`, rejects auto-submitted mail, list-loop mail, reflected Rubylist delivery headers, duplicate `Message-ID`s, recent duplicate content without a stable `Message-ID`, and mail with explicit DMARC failure. Accepted mail is checked against the group posting policy, archived as plain text, linked to a thread through `In-Reply-To` and `References`, and then queued for moderation or Sidekiq fan-out.
+Inbound webhooks are persisted before asynchronous processing. The path is `Postmark webhook -> InboundEmailRouter -> RecipientResolver -> group / command / moderation / unknown route`. The resolver accepts arbitrary group slugs and plus-address commands under `INBOUND_MAIL_DOMAIN`, including `group@domain`, `group+unsubscribe-token@domain`, `group+moderate-token@domain`, and `group+thread-token@domain`.
+
+Inbound processing rejects auto-submitted mail, list-loop mail, reflected Rubylist delivery headers, duplicate `Message-ID`s, recent duplicate content without a stable `Message-ID`, and mail with explicit DMARC failure. Accepted mail is checked against the group posting policy, archived as plain text, linked to a thread primarily through `Message-ID`, `In-Reply-To`, and `References`, and then queued for moderation or Sidekiq fan-out. Tokenized reply addresses are command/fallback metadata, not the primary threading mechanism.
+
+Application-level rejection never uses a non-200 webhook response. Unknown addresses, unauthorized senders, spam, auto-replies, duplicates, loops, malformed messages, rejected posts, invalid unsubscribe tokens, and unknown Postmark payloads are recorded on the webhook event with an explicit business status and reason. The endpoint returns `200 OK` after authenticated persistence and enqueueing.
+
+Email unsubscribe commands require a signed list-unsubscribe token in the plus address. Bare `group+unsubscribe@domain`, invalid tokens, expired tokens, and tokens that do not belong to the sender's active membership are rejected and recorded. Email moderation commands are currently unsupported record-only events; moderation approval and rejection must happen in the admin UI until a signed moderation-command flow is implemented.
+
+If one inbound email targets more than one discussion group, Rubylist does not broadcast to multiple groups. It deterministically rejects the post, records the affected recipients and group IDs on the webhook event, and archives a rejected message against the first resolved group for operator inspection.
 
 ## Moderation Contract
 
@@ -65,9 +73,13 @@ Moderation records are durable and visible in the admin backend. Decisions are a
 
 Rubylist does not impersonate the original author in `From`. Discussion mail uses an app-owned sender such as:
 
-`Original Author via Group <rubylist@lists.example.com>`
+`Original Author via Engineering <engineering@lists.example.com>`
 
-Replies go to the group posting address through `Reply-To`. Outbound messages include `List-Id`, `List-Post`, `List-Unsubscribe`, `List-Unsubscribe-Post`, and `List-Archive`. Each outbound message also sends `X-PM-Metadata-delivery-record-id`, which Postmark returns in webhook metadata so delivery, bounce, complaint, and suppression events can be applied to the exact `delivery_records` row. Successful Postmark handoff changes a delivery record to `submitted`, stores the Postmark response payload, and preserves Postmark `MessageID` when the provider returns it. A submitted delivery without a provider message id is logged as an operation warning because webhook correlation will depend on metadata alone. Final delivery, bounce, complaint, and suppression states are driven by webhooks.
+Replies go to the group posting address through `Reply-To`. Outbound messages include `List-Id`, `List-Post`, `List-Unsubscribe`, `List-Unsubscribe-Post`, and `List-Archive`. The original author address is stored on the archived message rather than used as the actual sender address, preserving SPF, DKIM, and DMARC alignment for the list domain.
+
+Each outbound message sends `X-PM-Metadata-delivery-record-id`, which Postmark returns in webhook metadata so delivery, bounce, complaint, and suppression events can be applied to the exact `delivery_records` row. Successful Postmark handoff changes a delivery record to `submitted`, stores the Postmark response payload, and preserves Postmark `MessageID` when the provider returns it. A submitted delivery without a provider message id is logged as an operation warning because webhook correlation will depend on metadata alone. Final delivery, bounce, complaint, and suppression states are driven by webhooks.
+
+System/account emails use authenticated app-owned senders such as `system@lists.example.com`, `login@lists.example.com`, and `notifications@lists.example.com`. Mailer templates remain plain text only.
 
 ## Authentication Operations
 
@@ -113,7 +125,7 @@ Inbound attachments are accepted only when both size and MIME type are allowed b
 
 ## Logs And Operations
 
-Use structured platform logs for Rails and Sidekiq stdout. Application-level operation events are stored in `operation_logs`; audit-sensitive state changes are stored in `audit_logs`. Admins can inspect the latest audit and operation log entries in the admin backend. Delivery records, webhook events, and suppressions have dedicated admin pages for manual inspection and handling. Delivery jobs first claim a durable `delivery_records` row as `delivering`, which prevents duplicate Sidekiq jobs from sending the same recipient message at the same time. Manual delivery retry resets attempts and requeues a Sidekiq delivery job. Manual suppressions prevent future fan-out to the address and mark matching memberships undeliverable; resolving a suppression does not automatically reactivate memberships, so an admin must explicitly reactivate the affected membership after verifying the address. The admin system page shows recent failed webhooks, failed deliveries, operation logs, Sidekiq queue health, Sidekiq retry/dead counts, and key counts. Operators can retry failed delivery records, replay individual webhook events, bulk-replay failed or stale webhook events, recover queued delivery jobs from durable records, and enqueue routine maintenance jobs from that page. Replays use the persisted `webhook_events.payload`, which keeps external webhook handling testable and recoverable. Duplicate webhook jobs skip events that are already processed or currently being processed; a processing event older than 30 minutes can be reclaimed by a retry or manual replay.
+Use structured platform logs for Rails and Sidekiq stdout. Application-level operation events are stored in `operation_logs`; audit-sensitive state changes are stored in `audit_logs`. Admins can inspect the latest audit and operation log entries in the admin backend. Delivery records, webhook events, and suppressions have dedicated admin pages for manual inspection and handling. Delivery jobs first claim a durable `delivery_records` row as `delivering`, which prevents duplicate Sidekiq jobs from sending the same recipient message at the same time. Manual delivery retry resets attempts and requeues a Sidekiq delivery job. Manual suppressions prevent future fan-out to the address and mark matching memberships undeliverable; resolving a suppression does not automatically reactivate memberships, so an admin must explicitly reactivate the affected membership after verifying the address. The admin system page shows recent failed webhooks, failed deliveries, operation logs, Sidekiq queue health, Sidekiq retry/dead counts, and key counts. Operators can retry failed delivery records, replay individual webhook events, bulk-replay failed or stale webhook events, recover queued delivery jobs from durable records, and enqueue routine maintenance jobs from that page. Replays use the persisted `webhook_events.raw_payload` and `webhook_events.payload`, which keeps external webhook handling testable and recoverable. Duplicate webhook jobs skip events that are already processed or currently being processed; a processing event older than 30 minutes can be reclaimed by a retry or manual replay.
 
 Alert on:
 
@@ -148,5 +160,5 @@ Plan database indexes and Sidekiq capacity around messages per day, average grou
 - Do not expose webhook endpoints without bearer or Basic Auth verification.
 - Do not store login tokens or codes in plaintext.
 - Use HTTPS and secure cookies in production.
-- Keep `MAIL_FROM` on a Postmark-authenticated domain.
+- Keep `SYSTEM_MAIL_FROM`, `LOGIN_MAIL_FROM`, `NOTIFICATIONS_MAIL_FROM`, and all group posting addresses on Postmark-authenticated domains.
 - Keep admin creation restricted to deployment-time seeding or database-managed role changes.

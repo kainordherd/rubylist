@@ -14,7 +14,7 @@ class Rack::Attack
   end
 
   throttle("postmark-webhooks/ip", limit: 120, period: 1.minute) do |req|
-    req.ip if req.path.start_with?("/webhooks/postmark/")
+    req.ip if req.path == "/webhooks/postmark"
   end
 
   self.throttled_responder = lambda do |_request|

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_05_22_090000) do
+ActiveRecord::Schema[8.0].define(version: 2026_05_22_100000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -302,6 +302,10 @@ ActiveRecord::Schema[8.0].define(version: 2026_05_22_090000) do
     t.text "last_error"
     t.jsonb "payload", default: {}, null: false
     t.jsonb "headers", default: {}, null: false
+    t.text "raw_payload"
+    t.integer "processing_attempts", default: 0, null: false
+    t.jsonb "metadata", default: {}, null: false
+    t.jsonb "related_records", default: {}, null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["event_type"], name: "index_webhook_events_on_event_type"
