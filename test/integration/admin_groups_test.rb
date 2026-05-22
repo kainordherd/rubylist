@@ -1,6 +1,28 @@
 require "test_helper"
 
 class AdminGroupsTest < ActionDispatch::IntegrationTest
+  test "new admin group form renders against admin groups route" do
+    admin = create_user(email: "admin@example.com", role: :admin)
+    sign_in_as(admin)
+
+    get new_admin_group_path
+
+    assert_response :success
+    assert_select "form[action=?]", admin_groups_path
+  end
+
+  test "edit admin group form renders against admin group route" do
+    admin = create_user(email: "admin@example.com", role: :admin)
+    group = create_group(name: "Operations")
+    sign_in_as(admin)
+
+    get edit_admin_group_path(group)
+
+    assert_response :success
+    assert_select "form[action=?]", admin_group_path(group)
+    assert_select "input[name=?][value=?]", "_method", "patch"
+  end
+
   test "admin group creation makes creator an owner" do
     admin = create_user(email: "admin@example.com", role: :admin)
     sign_in_as(admin)

@@ -9,7 +9,7 @@
   </div>
 <% end %>
 
-<%= form_with model: [:admin, group] do |form| %>
+<%= form_with model: group, url: group.persisted? ? admin_group_path(group) : admin_groups_path do |form| %>
   <fieldset>
     <legend>Identity</legend>
     <%= form.label :name %>
